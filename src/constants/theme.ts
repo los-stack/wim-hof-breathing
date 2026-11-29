@@ -1,65 +1,67 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
- */
+import type { TextStyle } from 'react-native';
 
-import '@/global.css';
-
-import { Platform } from 'react-native';
-
-export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
+export const colors = {
+  background: '#0A0D12',
+  surface: '#10151C',
+  border: '#1C232D',
+  borderStrong: '#2A3340',
+  text: '#E8ECF1',
+  textSecondary: '#A3ADBA',
+  textMuted: '#6F7A89',
+  accent: '#8CC5BD',
+  accentSoft: 'rgba(140, 197, 189, 0.12)',
+  onAccent: '#0A0D12',
+  warning: '#E3B27A',
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
-
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
-
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const radius = {
+  sm: 12,
+  md: 16,
+  lg: 24,
+  pill: 999,
+} as const;
+
+export const typography = {
+  display: {
+    fontSize: 44,
+    lineHeight: 50,
+    fontWeight: '300',
+    letterSpacing: -1.2,
+  },
+  title: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '400',
+    letterSpacing: -0.3,
+  },
+  body: {
+    fontSize: 16,
+    lineHeight: 25,
+    fontWeight: '400',
+    letterSpacing: 0.1,
+  },
+  label: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+    letterSpacing: 2.2,
+    textTransform: 'uppercase',
+  },
+  caption: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
+    letterSpacing: 0.3,
+  },
+} satisfies Record<string, TextStyle>;
+
+export type TextVariant = keyof typeof typography;
