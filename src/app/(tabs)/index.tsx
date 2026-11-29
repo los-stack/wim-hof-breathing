@@ -1,9 +1,12 @@
+import { useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { AppText, Button, Card, Screen } from '../../components/ui';
 import { spacing } from '../../constants/theme';
 
 export default function PracticeScreen() {
+  const router = useRouter();
+
   return (
     <Screen eyebrow="Метод Віма Хофа" title="Практика">
       <Card>
@@ -15,8 +18,12 @@ export default function PracticeScreen() {
           30 вдихів, затримка на видиху та відновлювальний вдих. Практикуй
           лише сидячи або лежачи.
         </AppText>
-        {/* Поки що кнопка нічого не робить, підключимо її на наступних кроках */}
-        <Button label="Почати" arrow onPress={() => {}} style={styles.cta} />
+        <Button
+          label="Почати"
+          arrow
+          onPress={() => router.push('/safety')}
+          style={styles.cta}
+        />
       </Card>
     </Screen>
   );

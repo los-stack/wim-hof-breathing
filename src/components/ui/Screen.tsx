@@ -9,12 +9,20 @@ type ScreenProps = {
   eyebrow?: string;
   title?: string;
   scroll?: boolean;
+  insetBottom?: boolean;
   children: ReactNode;
 };
 
-export function Screen({ eyebrow, title, scroll = true, children }: ScreenProps) {
+export function Screen({
+  eyebrow,
+  title,
+  scroll = true,
+  insetBottom = false,
+  children,
+}: ScreenProps) {
   const insets = useSafeAreaInsets();
   const paddingTop = insets.top + spacing.lg;
+  const paddingBottom = spacing.xl + (insetBottom ? insets.bottom : 0);
 
   const content = (
     <>
@@ -36,7 +44,7 @@ export function Screen({ eyebrow, title, scroll = true, children }: ScreenProps)
     return (
       <ScrollView
         style={styles.root}
-        contentContainerStyle={[styles.content, { paddingTop }]}
+        contentContainerStyle={[styles.content, { paddingTop, paddingBottom }]}
         showsVerticalScrollIndicator={false}
       >
         {content}
@@ -44,7 +52,11 @@ export function Screen({ eyebrow, title, scroll = true, children }: ScreenProps)
     );
   }
 
-  return <View style={[styles.root, styles.content, { paddingTop }]}>{content}</View>;
+  return (
+    <View style={[styles.root, styles.content, { paddingTop, paddingBottom }]}>
+      {content}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -54,7 +66,6 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
   },
   header: {
     marginBottom: spacing.xl,

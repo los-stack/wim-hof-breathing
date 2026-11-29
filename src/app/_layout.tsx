@@ -14,6 +14,8 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="safety" options={{ animation: 'fade' }} />
+        <Stack.Screen name="session" options={{ animation: 'fade' }} />
       </Stack>
     </>
   );
