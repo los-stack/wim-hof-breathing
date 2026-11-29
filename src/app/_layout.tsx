@@ -1,22 +1,55 @@
 import { Stack } from 'expo-router';
+import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { colors } from '../constants/theme';
+import { SessionSettingsProvider } from '../features/session/SessionSettingsContext';
+
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: colors.accent,
+    background: colors.background,
+    card: colors.background,
+    text: colors.text,
+    border: colors.border,
+    notification: colors.accent,
+  },
+};
 
 export default function RootLayout() {
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
+  }, []);
+
   return (
-    <>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="safety" options={{ animation: 'fade' }} />
-        <Stack.Screen name="session" options={{ animation: 'fade' }} />
-      </Stack>
-    </>
+    <ThemeProvider value={navigationTheme}>
+      <SessionSettingsProvider>
+        <View style={styles.root}>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="safety" options={{ animation: 'fade' }} />
+            <Stack.Screen name="session" options={{ animation: 'fade' }} />
+          </Stack>
+        </View>
+      </SessionSettingsProvider>
+    </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+});
