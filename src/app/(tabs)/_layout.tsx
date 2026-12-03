@@ -44,19 +44,6 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="progress"
-        options={{
-          title: 'Прогрес',
-          tabBarIcon: ({ focused }) => (
-            <TabIcon
-              name="calendar-clear-outline"
-              activeName="calendar-clear"
-              focused={focused}
-            />
-          ),
-        }}
-      />
     </Tabs>
   );
 }

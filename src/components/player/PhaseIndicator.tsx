@@ -1,23 +1,20 @@
-import { View, StyleSheet } from 'react-native';
+import type { ReactNode } from 'react';
+import { useEffect } from 'react';
+import {
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
   Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
 import { colors, spacing } from '@/constants/theme';
-import type { BreathPhase } from '@/types/session';
-
-const PHASE_ICONS: Record<BreathPhase, string> = {
-  prepare: '🧘',
-  inhale: '⬇️',
-  hold: '⏸️',
-  exhale: '⬆️',
-  recovery: '💫',
-  complete: '✅',
-};
+import { PHASE_LABELS, type BreathPhase } from '@/types/session';
 
 const PHASE_COLORS: Record<BreathPhase, string> = {
   prepare: colors.accent,
@@ -31,30 +28,58 @@ const PHASE_COLORS: Record<BreathPhase, string> = {
 type PhaseIndicatorProps = {
   phase: BreathPhase;
   phaseRemainingMs: number;
+  phaseElapsedMs?: number;
   label?: string;
-  description?: string;
-  compact?: boolean;
 };
+
+type PhaseTransitionProps = {
+  phase: BreathPhase;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function PhaseTransition({
+  phase,
+  children,
+  style,
+}: PhaseTransitionProps) {
+  return (
+    <PhaseTransitionContent key={phase} style={style}>
+      {children}
+    </PhaseTransitionContent>
+  );
+}
+
+function PhaseTransitionContent({
+  children,
+  style,
+}: Pick<PhaseTransitionProps, 'children' | 'style'>) {
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    opacity.value = withTiming(1, {
+      duration: 220,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [opacity]);
+
+  const transitionStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
+  return (
+    <Animated.View style={[transitionStyle, style]}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export function PhaseIndicator({
   phase,
   phaseRemainingMs,
+  phaseElapsedMs = 0,
   label,
-  description,
-  compact = false,
 }: PhaseIndicatorProps) {
-  const animatedOpacity = useSharedValue(0);
-  const animatedTranslateY = useSharedValue(20);
-
-  // Animate in on mount/phase change
-  animatedOpacity.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.quad) });
-  animatedTranslateY.value = withTiming(0, { duration: 400, easing: Easing.out(Easing.cubic) });
-
-  const containerStyle = useAnimatedStyle(() => ({
-    opacity: animatedOpacity.value,
-    transform: [{ translateY: animatedTranslateY.value }],
-  }));
-
   const formatTime = (ms: number) => {
     if (ms <= 0) return '0:00';
     const totalSeconds = Math.ceil(ms / 1000);
@@ -64,97 +89,49 @@ export function PhaseIndicator({
   };
 
   const phaseColor = PHASE_COLORS[phase];
-  const phaseIcon = PHASE_ICONS[phase];
-
-  if (compact) {
-    return (
-      <Animated.View style={[styles.compactContainer, containerStyle]}>
-        <AppText variant="label" color={phaseColor} style={styles.compactIcon}>
-          {phaseIcon}
-        </AppText>
-        <View style={styles.compactContent}>
-          <AppText variant="label" color={phaseColor}>
-            {label ?? phase.toUpperCase()}
-          </AppText>
-          <AppText variant="title" color={phaseColor} style={styles.compactTime}>
-            {formatTime(phaseRemainingMs)}
-          </AppText>
-        </View>
-      </Animated.View>
-    );
-  }
+  const phaseTime =
+    phase === 'hold' ? formatTime(phaseElapsedMs) : formatTime(phaseRemainingMs);
 
   return (
-    <Animated.View style={[styles.container, containerStyle]}>
-      <AppText variant="label" color={phaseColor} style={styles.icon}>
-        {phaseIcon}
+    <PhaseTransition phase={phase} style={styles.container}>
+      <AppText
+        variant="label"
+        color={phaseColor}
+        align="center"
+        style={styles.phaseLabel}
+      >
+        {label ?? PHASE_LABELS[phase]}
       </AppText>
-      <AppText variant="title" color={phaseColor} style={styles.phaseLabel}>
-        {label ?? PHASE_LABELS[phase] ?? phase}
+      <AppText
+        variant="display"
+        color={phaseColor}
+        style={styles.timer}
+        accessibilityLiveRegion={phase === 'hold' ? 'polite' : 'none'}
+        accessibilityLabel={
+          phase === 'hold' ? `Затримка, минуло ${phaseTime}` : phaseTime
+        }
+      >
+        {phaseTime}
       </AppText>
-      <AppText variant="display" color={phaseColor} style={styles.timer}>
-        {formatTime(phaseRemainingMs)}
-      </AppText>
-      {description && (
-        <AppText variant="body" color={colors.textSecondary} style={styles.description}>
-          {description}
-        </AppText>
-      )}
-    </Animated.View>
+    </PhaseTransition>
   );
 }
-
-// Re-export for convenience
-export const PHASE_LABELS: Record<BreathPhase, string> = {
-  prepare: 'Підготовка',
-  inhale: 'Вдих',
-  hold: 'Затримка',
-  exhale: 'Видих',
-  recovery: 'Відновлення',
-  complete: 'Завершено',
-};
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  icon: {
-    fontSize: 28,
-    lineHeight: 36,
+    gap: spacing.xs,
+    maxWidth: '100%',
   },
   phaseLabel: {
-    textTransform: 'uppercase',
-    letterSpacing: 2,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 1.1,
   },
   timer: {
     fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
-  },
-  description: {
-    textAlign: 'center',
-    maxWidth: 280,
-    marginTop: spacing.xs,
-  },
-  compactContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  compactIcon: {
-    fontSize: 20,
-  },
-  compactContent: {
-    alignItems: 'flex-end',
-  },
-  compactTime: {
-    fontVariant: ['tabular-nums'],
-    lineHeight: 28,
+    fontSize: 40,
+    lineHeight: 46,
+    letterSpacing: -1.2,
   },
 });

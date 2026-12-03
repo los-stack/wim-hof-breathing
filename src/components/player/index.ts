@@ -1,4 +1,4 @@
 export { BreathingRing } from './BreathingRing';
-export { PhaseIndicator } from './PhaseIndicator';
+export { PhaseIndicator, PhaseTransition } from './PhaseIndicator';
 export { RoundCounter } from './RoundCounter';
 export { SessionControls } from './SessionControls';

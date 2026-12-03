@@ -39,11 +39,11 @@ export function Button({
         style,
       ]}
     >
-      <AppText variant="label" color={textColor}>
+      <AppText variant="body" color={textColor} style={styles.label}>
         {label}
       </AppText>
       {arrow ? (
-        <AppText variant="label" color={textColor} style={styles.arrow}>
+        <AppText variant="body" color={textColor} style={styles.arrow}>
           →
         </AppText>
       ) : null}
@@ -53,12 +53,12 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 54,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     gap: spacing.sm,
   },
   outline: {
@@ -69,13 +69,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.84,
   },
   disabled: {
     opacity: 0.4,
   },
   arrow: {
-    fontSize: 16,
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '600',
     letterSpacing: 0,
+  },
+  label: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    letterSpacing: 0,
+    textTransform: 'none',
   },
 });

@@ -48,11 +48,13 @@ function StepButton({
 export function Stepper({ label, value, min, max, onChange }: StepperProps) {
   return (
     <View style={styles.row}>
-      <AppText variant="label">{label}</AppText>
+      <AppText variant="label" style={styles.label}>
+        {label}
+      </AppText>
       <View style={styles.controls}>
         <StepButton
           symbol="−"
-          accessibilityLabel="Зменшити"
+          accessibilityLabel={`Зменшити ${label.toLowerCase()}`}
           disabled={value <= min}
           onPress={() => onChange(value - 1)}
         />
@@ -61,7 +63,7 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
         </AppText>
         <StepButton
           symbol="+"
-          accessibilityLabel="Збільшити"
+          accessibilityLabel={`Збільшити ${label.toLowerCase()}`}
           disabled={value >= max}
           onPress={() => onChange(value + 1)}
         />
@@ -75,6 +77,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  label: {
+    flexShrink: 1,
+    marginRight: spacing.sm,
   },
   controls: {
     flexDirection: 'row',

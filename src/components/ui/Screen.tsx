@@ -10,6 +10,8 @@ type ScreenProps = {
   title?: string;
   scroll?: boolean;
   insetBottom?: boolean;
+  compactHeader?: boolean;
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -18,6 +20,8 @@ export function Screen({
   title,
   scroll = true,
   insetBottom = false,
+  compactHeader = false,
+  footer,
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
@@ -27,10 +31,14 @@ export function Screen({
   const content = (
     <>
       {eyebrow || title ? (
-        <View style={styles.header}>
+        <View style={[styles.header, compactHeader && styles.compactHeader]}>
           {eyebrow ? <AppText variant="label">{eyebrow}</AppText> : null}
           {title ? (
-            <AppText variant="display" style={styles.title}>
+            <AppText
+              variant={compactHeader ? 'title' : 'display'}
+              style={styles.title}
+              accessibilityRole="header"
+            >
               {title}
             </AppText>
           ) : null}
@@ -41,6 +49,31 @@ export function Screen({
   );
 
   if (scroll) {
+    if (footer) {
+      return (
+        <View style={styles.root}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={[
+              styles.content,
+              { paddingTop, paddingBottom: spacing.md },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {content}
+          </ScrollView>
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: insetBottom ? insets.bottom + spacing.sm : spacing.sm },
+            ]}
+          >
+            {footer}
+          </View>
+        </View>
+      );
+    }
+
     return (
       <ScrollView
         style={styles.root}
@@ -64,13 +97,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  scroll: {
+    flex: 1,
+  },
   content: {
+    alignSelf: 'center',
     paddingHorizontal: spacing.lg,
+    width: '100%',
+    maxWidth: 480,
   },
   header: {
     marginBottom: spacing.xl,
   },
+  compactHeader: {
+    marginBottom: spacing.sm,
+  },
   title: {
     marginTop: spacing.sm,
+  },
+  footer: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 480,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
   },
 });

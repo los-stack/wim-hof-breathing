@@ -12,13 +12,15 @@ import Animated, {
 
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
+import type { BreathPhase, SessionState } from '@/types/session';
 
 type SessionControlsProps = {
-  status: 'idle' | 'prepare' | 'running' | 'paused' | 'complete';
+  status: SessionState['status'];
+  phase: BreathPhase;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
-  onSkip: () => void;
+  onCompleteHold: () => void;
   onStop: () => void;
   onReset: () => void;
   disabled?: boolean;
@@ -26,10 +28,11 @@ type SessionControlsProps = {
 
 export function SessionControls({
   status,
+  phase,
   onStart,
   onPause,
   onResume,
-  onSkip,
+  onCompleteHold,
   onStop,
   onReset,
   disabled = false,
@@ -48,30 +51,29 @@ export function SessionControls({
 
   const secondaryStyle = useAnimatedStyle(() => ({
     opacity: secondaryOpacity.value,
-    transform: [{ translateY: interpolate(secondaryOpacity.value, [0, 1], [20, 0]) }],
+    transform: [{ translateY: interpolate(secondaryOpacity.value, [0, 1], [4, 0]) }],
   }));
 
   // Animate secondary buttons when status changes
   useEffect(() => {
-    if (status === 'complete') {
-      secondaryOpacityRef.current.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.quad) });
+    if (status === 'running' || status === 'paused' || status === 'complete') {
+      secondaryOpacityRef.current.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) });
     } else {
       secondaryOpacityRef.current.value = withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) });
     }
   }, [status]);
 
   const handlePressIn = () => {
-    mainButtonScaleRef.current.value = withSpring(0.95, { damping: 15, stiffness: 120 });
+    mainButtonScaleRef.current.value = withSpring(0.98, { damping: 20, stiffness: 180 });
   };
 
   const handlePressOut = () => {
-    mainButtonScaleRef.current.value = withSpring(1, { damping: 15, stiffness: 120 });
+    mainButtonScaleRef.current.value = withSpring(1, { damping: 20, stiffness: 180 });
   };
 
   const getMainButtonConfig = () => {
     switch (status) {
       case 'idle':
-      case 'prepare':
         return {
           label: 'Почати',
           color: colors.onAccent,
@@ -82,6 +84,17 @@ export function SessionControls({
           accessibilityLabel: 'Почати сесію',
         };
       case 'running':
+        if (phase === 'hold') {
+          return {
+            label: 'Глибокий вдих',
+            color: colors.onAccent,
+            backgroundColor: colors.accent,
+            borderWidth: 0,
+            borderColor: 'transparent',
+            onPress: onCompleteHold,
+            accessibilityLabel: 'Глибокий вдих і затримка на 15 секунд',
+          };
+        }
         return {
           label: 'Пауза',
           color: colors.text,
@@ -122,18 +135,20 @@ export function SessionControls({
     if (status === 'running' || status === 'paused') {
       return (
         <Animated.View style={[styles.secondaryRow, secondaryStyle]}>
-          <Pressable
-            style={styles.secondaryButton}
-            onPress={onSkip}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel="Пропустити фазу"
-            hitSlop={12}
-          >
-            <AppText variant="caption" color={colors.textSecondary}>
-              Пропустити
-            </AppText>
-          </Pressable>
+          {status === 'running' && phase === 'hold' && (
+            <Pressable
+              style={styles.secondaryButton}
+              onPress={onPause}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel="Поставити сесію на паузу"
+              hitSlop={12}
+            >
+              <AppText variant="caption" color={colors.textSecondary}>
+                Пауза
+              </AppText>
+            </Pressable>
+          )}
           <Pressable
             style={styles.secondaryButtonDestructive}
             onPress={onStop}
@@ -150,25 +165,6 @@ export function SessionControls({
       );
     }
 
-    if (status === 'complete') {
-      return (
-        <Animated.View style={[styles.secondaryRow, secondaryStyle]}>
-          <Pressable
-            style={styles.secondaryButton}
-            onPress={onReset}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel="Почати знову"
-            hitSlop={12}
-          >
-            <AppText variant="caption" color={colors.accent}>
-              Заново
-            </AppText>
-          </Pressable>
-        </Animated.View>
-      );
-    }
-
     return null;
   };
 
@@ -177,7 +173,17 @@ export function SessionControls({
   return (
     <View style={styles.container}>
       <View style={styles.mainButtonWrapper}>
-        <Animated.View style={[styles.mainButton, mainButtonStyle]}>
+        <Animated.View
+          style={[
+            styles.mainButton,
+            mainButtonStyle,
+            {
+              backgroundColor: mainConfig.backgroundColor,
+              borderWidth: mainConfig.borderWidth,
+              borderColor: mainConfig.borderColor,
+            },
+          ]}
+        >
           <Pressable
             style={styles.mainButtonPressable}
             onPress={mainConfig.onPress}
@@ -188,7 +194,11 @@ export function SessionControls({
             accessibilityLabel={mainConfig.accessibilityLabel}
             hitSlop={12}
           >
-            <AppText variant="label" color={mainConfig.color}>
+            <AppText
+              variant="body"
+              color={mainConfig.color}
+              style={styles.mainButtonLabel}
+            >
               {mainConfig.label}
             </AppText>
           </Pressable>
@@ -203,7 +213,7 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.md,
   },
   mainButtonWrapper: {
     width: '100%',
@@ -212,7 +222,7 @@ const styles = StyleSheet.create({
   mainButton: {
     width: '100%',
     minHeight: 64,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     overflow: 'hidden',
   },
   mainButtonPressable: {
@@ -223,14 +233,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
+  mainButtonLabel: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    letterSpacing: 0,
+    textTransform: 'none',
+  },
   secondaryRow: {
     flexDirection: 'row',
     gap: spacing.md,
     width: '100%',
     maxWidth: 320,
     justifyContent: 'center',
+    minHeight: 44,
+    alignItems: 'center',
   },
   secondaryButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     backgroundColor: colors.surface,
@@ -239,6 +261,9 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   secondaryButtonDestructive: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     backgroundColor: 'rgba(227, 178, 122, 0.15)',

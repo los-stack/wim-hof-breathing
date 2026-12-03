@@ -12,6 +12,7 @@ import {
 import { colors, spacing } from '../../constants/theme';
 import { useSessionSettings } from '../../features/session/SessionSettingsContext';
 import {
+  BREATH_COUNT_OPTIONS,
   MAX_ROUNDS,
   MIN_ROUNDS,
   PACE_OPTIONS,
@@ -26,19 +27,36 @@ const PACE_SEGMENTS = PACE_ORDER.map((id) => ({
 
 export default function PracticeScreen() {
   const router = useRouter();
-  const { settings, setRounds, setPace } = useSessionSettings();
+  const { settings, setRounds, setBreathsPerRound, setPace } = useSessionSettings();
   const pace = PACE_OPTIONS[settings.pace];
+  const breathCountSegments = BREATH_COUNT_OPTIONS.map((count) => ({
+    value: String(count),
+    label: String(count),
+  }));
 
   return (
-    <Screen eyebrow="Метод Віма Хофа" title="Практика">
-      <Card>
-        <AppText variant="label">Сесія</AppText>
-        <AppText variant="title" style={styles.cardTitle}>
-          Дихальна сесія
-        </AppText>
+    <Screen
+      eyebrow="Дихальна практика"
+      title="Практика"
+      compactHeader
+      footer={
+        <Button
+          label="Почати практику"
+          variant="filled"
+          onPress={() => router.push('/safety')}
+        />
+      }
+    >
+      <Card style={styles.protocolCard}>
+        <AppText variant="label">Протокол</AppText>
         <AppText variant="body" style={styles.cardText}>
-          30 вдихів, затримка на видиху та відновлювальний вдих. Практикуй
-          лише сидячи або лежачи.
+          30 або 40 циклів активного вдиху й пасивного неповного видиху
+          (приблизно 75% об’єму вдиху). Після останнього видиху — затримка;
+          коли захочеш вдихнути, зроби глибокий вдих і затримай його на 15
+          секунд.
+        </AppText>
+        <AppText variant="caption" color={colors.warning} style={styles.safetyHint}>
+          Практикуй сидячи або лежачи — не у воді, за кермом чи стоячи.
         </AppText>
       </Card>
 
@@ -52,52 +70,58 @@ export default function PracticeScreen() {
         />
         <View style={styles.divider} />
         <AppText variant="label" style={styles.paceLabel}>
-          Темп дихання
+          Циклів за раунд
         </AppText>
+        <SegmentedControl
+          options={breathCountSegments}
+          value={String(settings.breathsPerRound)}
+          onChange={(value) => setBreathsPerRound(Number(value))}
+        />
+        <View style={styles.divider} />
+        <View style={styles.paceHeader}>
+          <AppText variant="label">Темп</AppText>
+          <AppText variant="caption">
+            {formatSeconds(pace.inhaleMs)} с / {formatSeconds(pace.exhaleMs)} с
+          </AppText>
+        </View>
         <SegmentedControl
           options={PACE_SEGMENTS}
           value={settings.pace}
           onChange={setPace}
         />
-        <AppText variant="caption" style={styles.hint}>
-          Вдих {formatSeconds(pace.inhaleMs)} с · видих{' '}
-          {formatSeconds(pace.exhaleMs)} с
-        </AppText>
       </Card>
-
-      <Button
-        label="Почати"
-        variant="filled"
-        arrow
-        onPress={() => router.push('/safety')}
-        style={styles.cta}
-      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  cardTitle: {
-    marginTop: spacing.sm,
+  protocolCard: {
+    padding: spacing.sm,
   },
   cardText: {
     marginTop: spacing.sm,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  safetyHint: {
+    marginTop: spacing.sm,
   },
   settingsCard: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
+    padding: spacing.sm,
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
-    marginVertical: spacing.lg,
+    marginVertical: spacing.sm,
   },
   paceLabel: {
     marginBottom: spacing.sm,
   },
-  hint: {
-    marginTop: spacing.sm,
-  },
-  cta: {
-    marginTop: spacing.lg,
+  paceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
   },
 });

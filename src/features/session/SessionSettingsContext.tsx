@@ -18,6 +18,7 @@ import {
 type SessionSettingsContextValue = {
   settings: SessionSettings;
   setRounds: (rounds: number) => void;
+  setBreathsPerRound: (breaths: number) => void;
   setPace: (pace: BreathingPace) => void;
 };
 
@@ -33,13 +34,18 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
     setSettings((current) => ({ ...current, rounds: clamped }));
   }, []);
 
+  const setBreathsPerRound = useCallback((breaths: number) => {
+    if (breaths !== 30 && breaths !== 40) return;
+    setSettings((current) => ({ ...current, breathsPerRound: breaths }));
+  }, []);
+
   const setPace = useCallback((pace: BreathingPace) => {
     setSettings((current) => ({ ...current, pace }));
   }, []);
 
   const value = useMemo(
-    () => ({ settings, setRounds, setPace }),
-    [settings, setRounds, setPace],
+    () => ({ settings, setRounds, setBreathsPerRound, setPace }),
+    [settings, setRounds, setBreathsPerRound, setPace],
   );
 
   return (

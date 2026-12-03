@@ -9,10 +9,28 @@ export default function SafetyScreen() {
   const router = useRouter();
 
   return (
-    <Screen eyebrow="Перед стартом" title="Безпека" insetBottom>
+    <Screen
+      eyebrow="Перед стартом"
+      title="Безпека"
+      compactHeader
+      insetBottom
+      footer={
+        <View style={styles.footerButtons}>
+          <Button
+            label="Я розумію, почати"
+            variant="filled"
+            arrow
+            onPress={() => router.replace('/session')}
+          />
+          <Button
+            label="Назад"
+            onPress={() => router.back()}
+          />
+        </View>
+      }
+    >
       <AppText variant="body" style={styles.intro}>
-        Дихання за методом Віма Хофа сильно впливає на організм. Прочитай ці
-        правила, перш ніж почати.
+        Перш ніж почати, обери безпечне місце й ознайомся з правилами.
       </AppText>
 
       <Card style={styles.rulesCard}>
@@ -21,13 +39,19 @@ export default function SafetyScreen() {
             key={rule.id}
             style={[styles.rule, index > 0 && styles.ruleDivider]}
           >
-            <AppText variant="label" color={colors.warning}>
-              {String(index + 1).padStart(2, '0')}
-            </AppText>
-            <AppText variant="title" style={styles.ruleTitle}>
-              {rule.title}
-            </AppText>
-            <AppText variant="body" style={styles.ruleText}>
+            <View style={styles.ruleHeading}>
+              <AppText
+                variant="label"
+                color={colors.warning}
+                style={styles.ruleNumber}
+              >
+                {String(index + 1).padStart(2, '0')}
+              </AppText>
+              <AppText variant="title" style={styles.ruleTitle}>
+                {rule.title}
+              </AppText>
+            </View>
+            <AppText variant="caption" style={styles.ruleText}>
               {rule.description}
             </AppText>
           </View>
@@ -35,50 +59,48 @@ export default function SafetyScreen() {
       </Card>
 
       <AppText variant="caption" style={styles.disclaimer}>
-        Додаток не є медичним засобом. Якщо маєш захворювання серця чи
-        епілепсію, а також під час вагітності, спершу порадься з лікарем.
+        Практика не є лікуванням чи медичною порадою. За хвороби серця,
+        епілепсії або під час вагітності порадься з лікарем.
       </AppText>
-
-      <Button
-        label="Я розумію, почати"
-        variant="filled"
-        arrow
-        onPress={() => router.replace('/session')}
-      />
-      <Button
-        label="Назад"
-        onPress={() => router.back()}
-        style={styles.secondary}
-      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   intro: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
   },
   rulesCard: {
-    paddingVertical: spacing.sm,
+    padding: spacing.sm,
   },
   rule: {
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
   ruleDivider: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  ruleHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  ruleNumber: {
+    width: 24,
   },
   ruleTitle: {
-    marginTop: spacing.xs,
+    flex: 1,
+    fontSize: 16,
+    lineHeight: 22,
   },
   ruleText: {
     marginTop: spacing.xs,
   },
   disclaimer: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  secondary: {
     marginTop: spacing.sm,
+  },
+  footerButtons: {
+    gap: spacing.sm,
   },
 });

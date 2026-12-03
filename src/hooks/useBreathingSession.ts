@@ -1,309 +1,281 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-// Import haptics dynamically to avoid issues in Expo Go
-let Haptics: typeof import('expo-haptics') | null = null;
-if (Platform.OS !== 'web') {
-  try {
-    Haptics = require('expo-haptics');
-  } catch {
-    Haptics = null;
-  }
-}
-
-import {
-  type BreathPhase,
-  type Round,
-  type SessionConfig,
-  type SessionState,
-  type UseBreathingSessionReturn,
-  BREATH_PHASES,
+import type {
+  BreathPhase,
+  SessionConfig,
+  SessionState,
+  UseBreathingSessionReturn,
 } from '@/types/session';
 
-// Hold time progression per round (Wim Hof method: increases slightly each round)
-const HOLD_TIMES_MS = [30000, 40000, 50000, 60000, 75000];
-const RECOVERY_MS = 15000;
 const PREPARE_MS = 5000;
+const UI_UPDATE_INTERVAL_MS = 250;
 
-function getPhaseConfig(
-  phase: BreathPhase,
-  config: SessionConfig,
-  roundIndex: number
-): { durationMs: number; color: string; hapticType?: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' } {
-  switch (phase) {
-    case 'prepare':
-      return { durationMs: PREPARE_MS, color: '#8CC5BD', hapticType: 'light' };
-    case 'inhale':
-      return { durationMs: config.inhaleMs, color: '#8CC5BD', hapticType: 'light' };
-    case 'hold':
-      return { durationMs: HOLD_TIMES_MS[Math.min(roundIndex, HOLD_TIMES_MS.length - 1)], color: '#E3B27A', hapticType: 'medium' };
-    case 'exhale':
-      return { durationMs: config.exhaleMs, color: '#6B8E8E', hapticType: 'light' };
-    case 'recovery':
-      return { durationMs: RECOVERY_MS, color: '#8CC5BD', hapticType: 'heavy' };
-    case 'complete':
-      return { durationMs: 0, color: '#8CC5BD', hapticType: 'success' };
-    default:
-      return { durationMs: 0, color: '#8CC5BD' };
-  }
+function getNow() {
+  return globalThis.performance?.now?.() ?? Date.now();
 }
 
-function triggerHaptic(type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error') {
-  if (!Haptics) return;
-
-  try {
-    if (type === 'success' || type === 'warning' || type === 'error') {
-      const styleMap = {
-        success: Haptics.NotificationFeedbackType.Success,
-        warning: Haptics.NotificationFeedbackType.Warning,
-        error: Haptics.NotificationFeedbackType.Error,
-      } as const;
-      Haptics.notificationAsync(styleMap[type]);
-    } else {
-      const styleMap = {
-        light: Haptics.ImpactFeedbackStyle.Light,
-        medium: Haptics.ImpactFeedbackStyle.Medium,
-        heavy: Haptics.ImpactFeedbackStyle.Heavy,
-      } as const;
-      Haptics.impactAsync(styleMap[type]);
-    }
-  } catch {
-    // Haptics not available, silent fail
+function getPhaseDuration(phase: BreathPhase, config: SessionConfig) {
+  switch (phase) {
+    case 'prepare':
+      return PREPARE_MS;
+    case 'inhale':
+      return config.inhaleMs;
+    case 'exhale':
+      return config.exhaleMs;
+    case 'recovery':
+      return config.recoveryMs;
+    case 'hold':
+    case 'complete':
+      return 0;
   }
 }
 
 function createInitialState(config: SessionConfig): SessionState {
   return {
     status: 'idle',
-    currentRound: 0,
+    currentRound: 1,
     totalRounds: config.rounds,
+    currentBreath: 1,
+    breathsCompleted: 0,
     currentPhase: 'prepare',
     phaseProgress: 0,
     phaseRemainingMs: PREPARE_MS,
+    phaseElapsedMs: 0,
     sessionElapsedMs: 0,
-    roundsCompleted: [],
+    roundsCompleted: 0,
     startedAt: null,
   };
 }
 
 export function useBreathingSession(config: SessionConfig): UseBreathingSessionReturn {
   const [state, setState] = useState<SessionState>(() => createInitialState(config));
-  const animationFrameRef = useRef<number | null>(null);
-  const phaseStartTimeRef = useRef<number>(0);
-  const phaseDurationRef = useRef<number>(PREPARE_MS);
-  const isMountedRef = useRef(true);
-  const completedRoundsRef = useRef<Round[]>([]);
+  const stateRef = useRef(state);
   const configRef = useRef(config);
+  const frameRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const phaseStartedAtRef = useRef(0);
+  const phaseElapsedBaseRef = useRef(0);
+  const sessionStartedAtRef = useRef(0);
+  const sessionElapsedBaseRef = useRef(0);
+  const lastUiUpdateAtRef = useRef(0);
 
-  // Refs for callbacks to break circular dependency
-  const handlePhaseCompleteRef = useRef<(prev: SessionState) => SessionState | null>(null);
-  const updateLoopRef = useRef<FrameRequestCallback | null>(null);
-
-  // Update config ref in effect
   useEffect(() => {
     configRef.current = config;
   }, [config]);
 
-  // Cleanup on unmount
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-    };
+  const commit = useCallback((next: SessionState) => {
+    stateRef.current = next;
+    if (mountedRef.current) setState(next);
   }, []);
 
-  // Define handlePhaseComplete and store in ref
-  useEffect(() => {
-    handlePhaseCompleteRef.current = (prev: SessionState): SessionState => {
-      const { currentPhase, currentRound, totalRounds } = prev;
+  const cancelFrame = useCallback(() => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+  }, []);
+
+  const moveToNextPhase = useCallback(
+    (current: SessionState, now: number, completeHold = false) => {
       const currentConfig = configRef.current;
+      let nextPhase: BreathPhase = current.currentPhase;
+      let nextRound = current.currentRound;
+      let nextBreath = current.currentBreath;
+      let breathsCompleted = current.breathsCompleted;
+      let roundsCompleted = current.roundsCompleted;
+      let status = current.status;
 
-      const phaseIndex = BREATH_PHASES.indexOf(currentPhase as BreathPhase);
-      let nextPhase: BreathPhase;
-      let nextRound = currentRound;
-      let nextStatus: SessionState['status'] = 'running';
-
-      if (phaseIndex < BREATH_PHASES.length - 1) {
-        nextPhase = BREATH_PHASES[phaseIndex + 1];
-      } else {
-        const roundData: Round = {
-          index: currentRound + 1,
-          inhaleMs: currentConfig.inhaleMs,
-          exhaleMs: currentConfig.exhaleMs,
-          holdMs: HOLD_TIMES_MS[Math.min(currentRound, HOLD_TIMES_MS.length - 1)],
-          recoveryMs: RECOVERY_MS,
-        };
-        completedRoundsRef.current = [...completedRoundsRef.current, roundData];
-
-        if (currentRound + 1 >= totalRounds) {
-          nextPhase = 'complete';
-          nextStatus = 'complete';
-          nextRound = currentRound;
-        } else {
+      switch (current.currentPhase) {
+        case 'prepare':
           nextPhase = 'inhale';
-          nextRound = currentRound + 1;
-        }
+          break;
+        case 'inhale':
+          nextPhase = 'exhale';
+          break;
+        case 'exhale':
+          if (current.currentBreath < currentConfig.breathsPerRound) {
+            breathsCompleted = current.currentBreath;
+            nextBreath = current.currentBreath + 1;
+            nextPhase = 'inhale';
+          } else {
+            breathsCompleted = currentConfig.breathsPerRound;
+            nextPhase = 'hold';
+          }
+          break;
+        case 'recovery':
+          roundsCompleted = current.currentRound;
+          if (current.currentRound < current.totalRounds) {
+            nextRound = current.currentRound + 1;
+            nextBreath = 1;
+            breathsCompleted = 0;
+            nextPhase = 'inhale';
+          } else {
+            nextPhase = 'complete';
+            status = 'complete';
+          }
+          break;
+        case 'hold':
+          if (!completeHold) return current;
+          nextPhase = 'recovery';
+          break;
+        case 'complete':
+          return current;
       }
 
-      const nextConfig = getPhaseConfig(nextPhase, currentConfig, nextRound);
-      if (nextConfig.hapticType) {
-        triggerHaptic(nextConfig.hapticType);
-      }
-
-      phaseStartTimeRef.current = Date.now();
-      phaseDurationRef.current = nextConfig.durationMs;
-
-      return {
-        ...prev,
-        status: nextStatus,
+      const next: SessionState = {
+        ...current,
+        status,
         currentRound: nextRound,
+        currentBreath: nextBreath,
+        breathsCompleted,
         currentPhase: nextPhase,
         phaseProgress: 0,
-        phaseRemainingMs: nextConfig.durationMs,
-        roundsCompleted: completedRoundsRef.current,
+        phaseRemainingMs: getPhaseDuration(nextPhase, currentConfig),
+        phaseElapsedMs: 0,
+        roundsCompleted,
       };
-    };
-  }, []);
 
-  // Define updateLoop and store in ref
-  useEffect(() => {
-    updateLoopRef.current = () => {
-      if (!isMountedRef.current) return;
+      phaseElapsedBaseRef.current = 0;
+      phaseStartedAtRef.current = now;
+      return next;
+    },
+    [],
+  );
 
-      const now = Date.now();
-      const elapsed = now - phaseStartTimeRef.current;
-      const duration = phaseDurationRef.current;
+  const updateLoop = useCallback(
+    function tick() {
+      frameRef.current = null;
+      if (!mountedRef.current) return;
 
-      // Guard against division by zero (e.g., when phase is 'complete' with duration 0)
-      if (duration <= 0) {
-        // Phase has no duration, trigger completion immediately if running
-        setState((prev) => {
-          if (prev.status !== 'running') return prev;
-          if (handlePhaseCompleteRef.current) {
-            const result = handlePhaseCompleteRef.current(prev);
-            if (result) return result;
-          }
-          return prev;
+      const current = stateRef.current;
+      if (current.status !== 'running') return;
+
+      const now = getNow();
+      const phaseElapsed = phaseElapsedBaseRef.current + now - phaseStartedAtRef.current;
+      const duration = getPhaseDuration(current.currentPhase, configRef.current);
+      const sessionElapsed =
+        sessionElapsedBaseRef.current + now - sessionStartedAtRef.current;
+
+      if (duration > 0 && phaseElapsed >= duration) {
+        const next = moveToNextPhase(current, now);
+        commit({ ...next, sessionElapsedMs: sessionElapsed });
+        lastUiUpdateAtRef.current = now;
+      } else if (now - lastUiUpdateAtRef.current >= UI_UPDATE_INTERVAL_MS) {
+        commit({
+          ...current,
+          phaseElapsedMs: phaseElapsed,
+          phaseProgress: duration > 0 ? Math.min(phaseElapsed / duration, 1) : 0,
+          phaseRemainingMs: duration > 0 ? Math.max(duration - phaseElapsed, 0) : 0,
+          sessionElapsedMs: sessionElapsed,
         });
-        return;
+        lastUiUpdateAtRef.current = now;
       }
 
-      const progress = Math.min(elapsed / duration, 1);
-      const remaining = Math.max(duration - elapsed, 0);
-
-      setState((prev) => {
-        if (prev.status !== 'running') return prev;
-
-        const nextState: SessionState = {
-          ...prev,
-          phaseProgress: progress,
-          phaseRemainingMs: remaining,
-          sessionElapsedMs: prev.sessionElapsedMs + (prev.phaseRemainingMs - remaining),
-        };
-
-        if (progress >= 1 && handlePhaseCompleteRef.current) {
-          const result = handlePhaseCompleteRef.current(nextState);
-          if (result) return result;
-        }
-
-        return nextState;
-      });
-
-      if (isMountedRef.current && updateLoopRef.current) {
-        animationFrameRef.current = requestAnimationFrame(updateLoopRef.current);
+      if (stateRef.current.status === 'running') {
+        frameRef.current = requestAnimationFrame(tick);
       }
-    };
-  }, []);
+    },
+    [commit, moveToNextPhase],
+  );
+
+  const scheduleFrame = useCallback(() => {
+    cancelFrame();
+    frameRef.current = requestAnimationFrame(updateLoop);
+  }, [cancelFrame, updateLoop]);
 
   const start = useCallback(() => {
-    setState((prev) => {
-      if (prev.status !== 'idle' && prev.status !== 'prepare') return prev;
+    if (stateRef.current.status !== 'idle') return;
 
-      phaseStartTimeRef.current = Date.now();
-      phaseDurationRef.current = PREPARE_MS;
-      completedRoundsRef.current = [];
-
-      const prepareConfig = getPhaseConfig('prepare', configRef.current, 0);
-      if (prepareConfig.hapticType) triggerHaptic(prepareConfig.hapticType);
-
-      return {
-        ...prev,
-        status: 'running',
-        currentPhase: 'prepare',
-        phaseProgress: 0,
-        phaseRemainingMs: PREPARE_MS,
-        sessionElapsedMs: 0,
-        startedAt: Date.now(),
-        roundsCompleted: [],
-      };
-    });
-
-    if (updateLoopRef.current) {
-      animationFrameRef.current = requestAnimationFrame(updateLoopRef.current);
-    }
-  }, []);
+    const now = getNow();
+    const initial = createInitialState(configRef.current);
+    phaseElapsedBaseRef.current = 0;
+    phaseStartedAtRef.current = now;
+    sessionElapsedBaseRef.current = 0;
+    sessionStartedAtRef.current = now;
+    lastUiUpdateAtRef.current = now;
+    commit({ ...initial, status: 'running', startedAt: Date.now() });
+    scheduleFrame();
+  }, [commit, scheduleFrame]);
 
   const pause = useCallback(() => {
-    setState((prev) => {
-      if (prev.status !== 'running') return prev;
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
-      return { ...prev, status: 'paused' };
+    const current = stateRef.current;
+    if (current.status !== 'running') return;
+
+    const now = getNow();
+    const phaseElapsed = phaseElapsedBaseRef.current + now - phaseStartedAtRef.current;
+    const duration = getPhaseDuration(current.currentPhase, configRef.current);
+    const sessionElapsed =
+      sessionElapsedBaseRef.current + now - sessionStartedAtRef.current;
+
+    phaseElapsedBaseRef.current = phaseElapsed;
+    sessionElapsedBaseRef.current = sessionElapsed;
+    cancelFrame();
+    commit({
+      ...current,
+      status: 'paused',
+      phaseElapsedMs: phaseElapsed,
+      phaseProgress: duration > 0 ? Math.min(phaseElapsed / duration, 1) : 0,
+      phaseRemainingMs: duration > 0 ? Math.max(duration - phaseElapsed, 0) : 0,
+      sessionElapsedMs: sessionElapsed,
     });
-  }, []);
+  }, [cancelFrame, commit]);
 
   const resume = useCallback(() => {
-    setState((prev) => {
-      if (prev.status !== 'paused') return prev;
-      phaseStartTimeRef.current = Date.now() - (phaseDurationRef.current * prev.phaseProgress);
-      if (updateLoopRef.current) {
-        animationFrameRef.current = requestAnimationFrame(updateLoopRef.current);
-      }
-      return { ...prev, status: 'running' };
-    });
-  }, []);
+    if (stateRef.current.status !== 'paused') return;
 
-  const skipPhase = useCallback(() => {
-    setState((prev) => {
-      if (prev.status !== 'running') return prev;
-      if (handlePhaseCompleteRef.current) {
-        const result = handlePhaseCompleteRef.current(prev);
-        if (result) return result;
-      }
-      return prev;
-    });
-  }, []);
+    const now = getNow();
+    phaseStartedAtRef.current = now;
+    sessionStartedAtRef.current = now;
+    lastUiUpdateAtRef.current = now;
+    commit({ ...stateRef.current, status: 'running' });
+    scheduleFrame();
+  }, [commit, scheduleFrame]);
+
+  const completeHold = useCallback(() => {
+    const current = stateRef.current;
+    if (current.status !== 'running' || current.currentPhase !== 'hold') return;
+
+    const now = getNow();
+    const sessionElapsed =
+      sessionElapsedBaseRef.current + now - sessionStartedAtRef.current;
+    const next = moveToNextPhase(current, now, true);
+    commit({ ...next, sessionElapsedMs: sessionElapsed });
+    lastUiUpdateAtRef.current = now;
+  }, [commit, moveToNextPhase]);
 
   const stop = useCallback(() => {
-    if (animationFrameRef.current !== null) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-    setState(createInitialState(configRef.current));
-  }, []);
+    cancelFrame();
+    phaseElapsedBaseRef.current = 0;
+    sessionElapsedBaseRef.current = 0;
+    commit(createInitialState(configRef.current));
+  }, [cancelFrame, commit]);
 
-  const reset = useCallback(() => {
-    stop();
-    setState(createInitialState(configRef.current));
-  }, [stop]);
+  const reset = stop;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const appStateSubscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') pause();
+    });
+    const blurSubscription =
+      Platform.OS === 'android' ? AppState.addEventListener('blur', pause) : null;
+
+    return () => {
+      mountedRef.current = false;
+      appStateSubscription.remove();
+      blurSubscription?.remove();
+      cancelFrame();
+    };
+  }, [cancelFrame, pause]);
 
   return {
     ...state,
     start,
     pause,
     resume,
-    skipPhase,
+    completeHold,
     stop,
     reset,
   };
-}
-
-// Helper to get phase config for UI components
-export function usePhaseConfig(state: Pick<SessionState, 'currentPhase' | 'currentRound'>, config: SessionConfig) {
-  return getPhaseConfig(state.currentPhase, config, state.currentRound);
 }
