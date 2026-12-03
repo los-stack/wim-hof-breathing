@@ -9,6 +9,18 @@ export type SessionConfig = {
   recoveryMs: number;
 };
 
+export type CompletedSessionRecord = {
+  id: string;
+  startedAt: number;
+  completedAt: number;
+  durationMs: number;
+  config: SessionConfig;
+  rounds: {
+    roundNumber: number;
+    durationMs: number;
+  }[];
+};
+
 export type SessionState = {
   status: 'idle' | 'running' | 'paused' | 'complete';
   currentRound: number;
@@ -21,6 +33,7 @@ export type SessionState = {
   phaseElapsedMs: number;
   sessionElapsedMs: number;
   roundsCompleted: number;
+  roundDurationsMs: number[];
   startedAt: number | null;
 };
 
@@ -34,6 +47,7 @@ export type BreathingSessionControls = {
 };
 
 export type UseBreathingSessionReturn = SessionState & BreathingSessionControls;
+export type OnSessionCompleted = (session: CompletedSessionRecord) => void;
 
 export const PHASE_LABELS: Record<BreathPhase, string> = {
   prepare: 'Підготовка',

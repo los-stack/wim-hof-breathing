@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Screen } from '@/components/ui';
+import { AppText, Button, Card, Screen } from '@/components/ui';
 import {
   BreathingRing,
   PhaseIndicator,
@@ -10,6 +10,7 @@ import {
   SessionControls,
 } from '@/components/player';
 import { colors, spacing } from '@/constants/theme';
+import { useSessionHistory } from '@/features/session/SessionHistoryContext';
 import { useSessionSettings } from '@/features/session/SessionSettingsContext';
 import { PACE_OPTIONS } from '@/features/session/settings';
 import { useBreathingSession } from '@/hooks/useBreathingSession';
@@ -21,7 +22,13 @@ import {
 } from '@/types/session';
 
 export default function SessionScreen() {
-  const { settings } = useSessionSettings();
+  const { settings, loadStatus, loadError, retryLoad } = useSessionSettings();
+  const {
+    saveStatus,
+    saveError,
+    recordCompletedSession,
+    retrySave,
+  } = useSessionHistory();
   const [ringSize, setRingSize] = useState(240);
 
   const pace = PACE_OPTIONS[settings.pace];
@@ -52,7 +59,7 @@ export default function SessionScreen() {
     completeHold,
     stop,
     reset,
-  } = useBreathingSession(sessionConfig);
+  } = useBreathingSession(sessionConfig, recordCompletedSession);
 
   const formatElapsed = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -77,6 +84,11 @@ export default function SessionScreen() {
           onCompleteHold={completeHold}
           onStop={stop}
           onReset={reset}
+          disabled={
+            loadStatus !== 'ready' ||
+            saveStatus === 'saving' ||
+            saveStatus === 'error'
+          }
         />
       }
     >
@@ -136,6 +148,24 @@ export default function SessionScreen() {
         </AppText>
       </View>
 
+      {loadStatus !== 'ready' && (
+        <Card style={styles.historyError}>
+          <AppText variant="label">
+            {loadStatus === 'loading'
+              ? 'Завантаження налаштувань'
+              : 'Налаштування не завантажено'}
+          </AppText>
+          <AppText variant="caption" style={styles.historyErrorText}>
+            {loadStatus === 'loading'
+              ? 'Початок сесії буде доступний після відновлення налаштувань.'
+              : `Дані не змінено. ${loadError}`}
+          </AppText>
+          {loadStatus === 'error' && (
+            <Button label="Спробувати ще раз" onPress={retryLoad} />
+          )}
+        </Card>
+      )}
+
       <View style={styles.elapsedRow}>
         <AppText variant="label" color={colors.textMuted}>
           Час сесії
@@ -146,11 +176,32 @@ export default function SessionScreen() {
       </View>
 
       {status === 'complete' && (
-        <View style={styles.summaryCard}>
-          <AppText variant="body" color={colors.textSecondary} align="center">
-            Повернись до звичного, спокійного дихання.
-          </AppText>
-        </View>
+        <>
+          <View style={styles.summaryCard}>
+            <AppText variant="body" color={colors.textSecondary} align="center">
+              Повернись до звичного, спокійного дихання.
+            </AppText>
+          </View>
+          {saveStatus === 'saving' && (
+            <AppText variant="caption" style={styles.historyStatus}>
+              Зберігаємо історію сесії…
+            </AppText>
+          )}
+          {saveStatus === 'saved' && (
+            <AppText variant="caption" style={styles.historyStatus}>
+              Історію сесії збережено на цьому пристрої.
+            </AppText>
+          )}
+          {saveStatus === 'error' && (
+            <Card style={styles.historyError}>
+              <AppText variant="label">Історію сесії не збережено</AppText>
+              <AppText variant="caption" style={styles.historyErrorText}>
+                {saveError}
+              </AppText>
+              <Button label="Повторити збереження" onPress={retrySave} />
+            </Card>
+          )}
+        </>
       )}
     </Screen>
   );
@@ -214,5 +265,16 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  historyStatus: {
+    marginTop: spacing.sm,
+    textAlign: 'center',
+  },
+  historyError: {
+    marginTop: spacing.sm,
+    padding: spacing.sm,
+  },
+  historyErrorText: {
+    marginVertical: spacing.xs,
   },
 });

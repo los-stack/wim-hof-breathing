@@ -3,10 +3,12 @@ import { AppState, Platform } from 'react-native';
 
 import type {
   BreathPhase,
+  OnSessionCompleted,
   SessionConfig,
   SessionState,
   UseBreathingSessionReturn,
 } from '@/types/session';
+import { createCompletedSessionRecord } from '@/features/session/sessionCompletion';
 
 const PREPARE_MS = 5000;
 const UI_UPDATE_INTERVAL_MS = 250;
@@ -44,20 +46,38 @@ function createInitialState(config: SessionConfig): SessionState {
     phaseElapsedMs: 0,
     sessionElapsedMs: 0,
     roundsCompleted: 0,
+    roundDurationsMs: [],
     startedAt: null,
   };
 }
 
-export function useBreathingSession(config: SessionConfig): UseBreathingSessionReturn {
+type SessionRun = {
+  id: string;
+  config: SessionConfig;
+  startedAt: number;
+};
+
+function createSessionId(): string {
+  return `session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function useBreathingSession(
+  config: SessionConfig,
+  onCompleted?: OnSessionCompleted,
+): UseBreathingSessionReturn {
   const [state, setState] = useState<SessionState>(() => createInitialState(config));
   const stateRef = useRef(state);
   const configRef = useRef(config);
+  const sessionRunRef = useRef<SessionRun | null>(null);
+  const reportedSessionIdRef = useRef<string | null>(null);
   const frameRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const phaseStartedAtRef = useRef(0);
   const phaseElapsedBaseRef = useRef(0);
   const sessionStartedAtRef = useRef(0);
   const sessionElapsedBaseRef = useRef(0);
+  const roundStartedAtRef = useRef(0);
+  const roundElapsedBaseRef = useRef(0);
   const lastUiUpdateAtRef = useRef(0);
 
   useEffect(() => {
@@ -84,6 +104,7 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
       let nextBreath = current.currentBreath;
       let breathsCompleted = current.breathsCompleted;
       let roundsCompleted = current.roundsCompleted;
+      let roundDurationsMs = current.roundDurationsMs;
       let status = current.status;
 
       switch (current.currentPhase) {
@@ -105,11 +126,19 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
           break;
         case 'recovery':
           roundsCompleted = current.currentRound;
+          roundDurationsMs = [
+            ...current.roundDurationsMs,
+            Math.round(
+              roundElapsedBaseRef.current + now - roundStartedAtRef.current,
+            ),
+          ];
           if (current.currentRound < current.totalRounds) {
             nextRound = current.currentRound + 1;
             nextBreath = 1;
             breathsCompleted = 0;
             nextPhase = 'inhale';
+            roundStartedAtRef.current = now;
+            roundElapsedBaseRef.current = 0;
           } else {
             nextPhase = 'complete';
             status = 'complete';
@@ -134,6 +163,7 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
         phaseRemainingMs: getPhaseDuration(nextPhase, currentConfig),
         phaseElapsedMs: 0,
         roundsCompleted,
+        roundDurationsMs,
       };
 
       phaseElapsedBaseRef.current = 0;
@@ -159,7 +189,26 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
 
       if (duration > 0 && phaseElapsed >= duration) {
         const next = moveToNextPhase(current, now);
-        commit({ ...next, sessionElapsedMs: sessionElapsed });
+        const nextState = { ...next, sessionElapsedMs: sessionElapsed };
+        commit(nextState);
+        const run = sessionRunRef.current;
+        if (
+          next.status === 'complete' &&
+          run &&
+          reportedSessionIdRef.current !== run.id
+        ) {
+          const completedSession = createCompletedSessionRecord(
+            nextState,
+            run.id,
+            run.config,
+            run.startedAt,
+            Math.max(Date.now(), run.startedAt),
+          );
+          if (completedSession) {
+            reportedSessionIdRef.current = run.id;
+            onCompleted?.(completedSession);
+          }
+        }
         lastUiUpdateAtRef.current = now;
       } else if (now - lastUiUpdateAtRef.current >= UI_UPDATE_INTERVAL_MS) {
         commit({
@@ -176,7 +225,7 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
         frameRef.current = requestAnimationFrame(tick);
       }
     },
-    [commit, moveToNextPhase],
+    [commit, moveToNextPhase, onCompleted],
   );
 
   const scheduleFrame = useCallback(() => {
@@ -188,13 +237,23 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
     if (stateRef.current.status !== 'idle') return;
 
     const now = getNow();
+    const startedAt = Date.now();
     const initial = createInitialState(configRef.current);
+    const runConfig = { ...configRef.current };
     phaseElapsedBaseRef.current = 0;
     phaseStartedAtRef.current = now;
     sessionElapsedBaseRef.current = 0;
     sessionStartedAtRef.current = now;
+    roundStartedAtRef.current = now;
+    roundElapsedBaseRef.current = 0;
+    sessionRunRef.current = {
+      id: createSessionId(),
+      config: runConfig,
+      startedAt,
+    };
+    reportedSessionIdRef.current = null;
     lastUiUpdateAtRef.current = now;
-    commit({ ...initial, status: 'running', startedAt: Date.now() });
+    commit({ ...initial, status: 'running', startedAt });
     scheduleFrame();
   }, [commit, scheduleFrame]);
 
@@ -210,6 +269,8 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
 
     phaseElapsedBaseRef.current = phaseElapsed;
     sessionElapsedBaseRef.current = sessionElapsed;
+    roundElapsedBaseRef.current += now - roundStartedAtRef.current;
+    roundStartedAtRef.current = now;
     cancelFrame();
     commit({
       ...current,
@@ -227,6 +288,7 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
     const now = getNow();
     phaseStartedAtRef.current = now;
     sessionStartedAtRef.current = now;
+    roundStartedAtRef.current = now;
     lastUiUpdateAtRef.current = now;
     commit({ ...stateRef.current, status: 'running' });
     scheduleFrame();
@@ -248,6 +310,9 @@ export function useBreathingSession(config: SessionConfig): UseBreathingSessionR
     cancelFrame();
     phaseElapsedBaseRef.current = 0;
     sessionElapsedBaseRef.current = 0;
+    roundElapsedBaseRef.current = 0;
+    sessionRunRef.current = null;
+    reportedSessionIdRef.current = null;
     commit(createInitialState(configRef.current));
   }, [cancelFrame, commit]);
 

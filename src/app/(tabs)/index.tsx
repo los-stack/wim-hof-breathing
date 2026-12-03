@@ -10,6 +10,7 @@ import {
   Stepper,
 } from '../../components/ui';
 import { colors, spacing } from '../../constants/theme';
+import { useSessionHistory } from '../../features/session/SessionHistoryContext';
 import { useSessionSettings } from '../../features/session/SessionSettingsContext';
 import {
   BREATH_COUNT_OPTIONS,
@@ -27,12 +28,48 @@ const PACE_SEGMENTS = PACE_ORDER.map((id) => ({
 
 export default function PracticeScreen() {
   const router = useRouter();
-  const { settings, setRounds, setBreathsPerRound, setPace } = useSessionSettings();
+  const {
+    settings,
+    loadStatus,
+    loadError,
+    saveError,
+    retryLoad,
+    setRounds,
+    setBreathsPerRound,
+    setPace,
+  } = useSessionSettings();
+  const {
+    saveStatus,
+    saveError: historySaveError,
+    retrySave,
+  } = useSessionHistory();
   const pace = PACE_OPTIONS[settings.pace];
   const breathCountSegments = BREATH_COUNT_OPTIONS.map((count) => ({
     value: String(count),
     label: String(count),
   }));
+
+  if (loadStatus !== 'ready') {
+    return (
+      <Screen eyebrow="Дихальна практика" title="Практика" compactHeader>
+        <Card style={styles.storageNotice}>
+          <AppText variant="label">
+            {loadStatus === 'loading'
+              ? 'Завантаження налаштувань'
+              : 'Не вдалося завантажити налаштування'}
+          </AppText>
+          <AppText variant="caption" style={styles.storageMessage}>
+            {loadStatus === 'loading'
+              ? 'Зачекай, поки відновляться збережені параметри практики.'
+              : `Дані не змінено. ${loadError}`}
+          </AppText>
+          {loadStatus === 'error' && (
+            <Button label="Спробувати ще раз" onPress={retryLoad} />
+          )}
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -44,6 +81,7 @@ export default function PracticeScreen() {
           label="Почати практику"
           variant="filled"
           onPress={() => router.push('/safety')}
+          disabled={saveStatus === 'saving' || saveStatus === 'error'}
         />
       }
     >
@@ -90,6 +128,28 @@ export default function PracticeScreen() {
           onChange={setPace}
         />
       </Card>
+      {historySaveError && (
+        <Card style={styles.storageNotice}>
+          <AppText variant="label">Історію сесії не збережено</AppText>
+          <AppText variant="caption" style={styles.storageMessage}>
+            {historySaveError}
+          </AppText>
+          <Button label="Повторити збереження" onPress={retrySave} />
+        </Card>
+      )}
+      {saveStatus === 'saving' && (
+        <Card style={styles.storageNotice}>
+          <AppText variant="caption">Зберігаємо історію завершеної сесії…</AppText>
+        </Card>
+      )}
+      {saveError && (
+        <Card style={styles.storageNotice}>
+          <AppText variant="label">Налаштування не збережено</AppText>
+          <AppText variant="caption" style={styles.storageMessage}>
+            Зміни діють лише до перезапуску застосунку. {saveError}
+          </AppText>
+        </Card>
+      )}
     </Screen>
   );
 }
@@ -109,6 +169,13 @@ const styles = StyleSheet.create({
   settingsCard: {
     marginTop: spacing.sm,
     padding: spacing.sm,
+  },
+  storageNotice: {
+    marginTop: spacing.sm,
+    padding: spacing.sm,
+  },
+  storageMessage: {
+    marginTop: spacing.xs,
   },
   divider: {
     height: 1,
