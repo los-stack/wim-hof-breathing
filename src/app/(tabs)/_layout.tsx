@@ -44,6 +44,19 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="progress"
+        options={{
+          title: 'Прогрес',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon
+              name="stats-chart-outline"
+              activeName="stats-chart"
+              focused={focused}
+            />
+          ),
+        }}
+      />
     </Tabs>
   );
 }
