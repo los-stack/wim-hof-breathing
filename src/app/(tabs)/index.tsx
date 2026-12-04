@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -9,16 +9,19 @@ import {
   SegmentedControl,
   Stepper,
 } from '../../components/ui';
-import { colors, spacing } from '../../constants/theme';
+import { colors, radius, spacing } from '../../constants/theme';
 import { useSessionHistory } from '../../features/session/SessionHistoryContext';
 import { useSessionSettings } from '../../features/session/SessionSettingsContext';
 import {
   BREATH_COUNT_OPTIONS,
+  PROTOCOL_PRESETS,
   MAX_ROUNDS,
   MIN_ROUNDS,
   PACE_OPTIONS,
   PACE_ORDER,
   formatSeconds,
+  getProtocolPresetSelection,
+  type ProtocolPresetSelection,
 } from '../../features/session/settings';
 
 const PACE_SEGMENTS = PACE_ORDER.map((id) => ({
@@ -37,6 +40,7 @@ export default function PracticeScreen() {
     setRounds,
     setBreathsPerRound,
     setPace,
+    setPreset,
   } = useSessionSettings();
   const {
     saveStatus,
@@ -48,6 +52,17 @@ export default function PracticeScreen() {
     value: String(count),
     label: String(count),
   }));
+  const presetSelection = getProtocolPresetSelection(settings);
+  const presetOptions: { value: ProtocolPresetSelection; label: string }[] = [
+    ...PROTOCOL_PRESETS.map((preset) => ({
+      value: preset.id,
+      label: preset.name,
+    })),
+    { value: 'custom', label: 'Власний' },
+  ];
+  const selectedPreset = PROTOCOL_PRESETS.find(
+    (preset) => preset.id === presetSelection,
+  );
 
   if (loadStatus !== 'ready') {
     return (
@@ -94,11 +109,48 @@ export default function PracticeScreen() {
           секунд.
         </AppText>
         <AppText variant="caption" color={colors.warning} style={styles.safetyHint}>
-          Практикуй сидячи або лежачи — не у воді, за кермом чи стоячи.
+          Практикуй сидячи або лежачи. Ніколи не практикуй у воді, за кермом
+          чи біля механізмів; припини за дискомфорту.
         </AppText>
       </Card>
 
       <Card style={styles.settingsCard}>
+        <AppText variant="label" style={styles.paceLabel}>
+          Пресет протоколу
+        </AppText>
+        <View style={styles.presetOptions} accessibilityRole="radiogroup">
+          {presetOptions.map((option) => {
+            const selected = option.value === presetSelection;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityLabel={option.label}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (option.value !== 'custom') setPreset(option.value);
+                }}
+                style={[
+                  styles.presetOption,
+                  selected && styles.presetOptionSelected,
+                ]}
+              >
+                <AppText
+                  variant="caption"
+                  align="center"
+                  color={selected ? colors.accent : colors.textMuted}
+                >
+                  {option.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+        <AppText variant="caption" style={styles.presetDescription}>
+          {selectedPreset?.description ??
+            'Власний варіант у безпечних межах: 3–5 раундів, 30 або 40 циклів і доступний темп.'}
+        </AppText>
+        <View style={styles.divider} />
         <Stepper
           label="Раунди"
           value={settings.rounds}
@@ -184,6 +236,28 @@ const styles = StyleSheet.create({
   },
   paceLabel: {
     marginBottom: spacing.sm,
+  },
+  presetDescription: {
+    marginTop: spacing.sm,
+  },
+  presetOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  presetOption: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+  },
+  presetOptionSelected: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
   },
   paceHeader: {
     flexDirection: 'row',

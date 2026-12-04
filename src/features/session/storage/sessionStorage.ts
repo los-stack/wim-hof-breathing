@@ -3,6 +3,7 @@ import {
   MAX_ROUNDS,
   MIN_ROUNDS,
   PACE_OPTIONS,
+  isValidSessionSettings,
   type SessionSettings,
 } from '../settings';
 import type { CompletedSessionRecord, SessionConfig } from '@/types/session';
@@ -59,14 +60,7 @@ function isSessionConfig(value: unknown): value is SessionConfig {
 }
 
 export function isSessionSettings(value: unknown): value is SessionSettings {
-  return (
-    isRecord(value) &&
-    Number.isInteger(value.rounds) &&
-    (value.rounds as number) >= MIN_ROUNDS &&
-    (value.rounds as number) <= MAX_ROUNDS &&
-    BREATH_COUNT_OPTIONS.includes(value.breathsPerRound as 30 | 40) &&
-    isBreathingPace(value.pace)
-  );
+  return isValidSessionSettings(value);
 }
 
 export function isCompletedSessionRecord(

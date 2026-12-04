@@ -49,20 +49,57 @@ function completeState(status: SessionState['status'] = 'complete'): SessionStat
 }
 
 describe('LocalSessionStorage', () => {
-  it('hydrates previously saved settings', async () => {
-    const storage = new MemoryStorage();
-    const repository = new LocalSessionStorage(storage);
-    await repository.saveSettings({
-      ...DEFAULT_SETTINGS,
-      rounds: 4,
-      pace: 'fast',
-    });
+  it.each([
+    { rounds: 4, breathsPerRound: 30 },
+    { rounds: 5, breathsPerRound: 40 },
+  ])(
+    'saves and hydrates settings with $rounds rounds and $breathsPerRound cycles',
+    async ({ rounds, breathsPerRound }) => {
+      const storage = new MemoryStorage();
+      const repository = new LocalSessionStorage(storage);
+      const settings = {
+        ...DEFAULT_SETTINGS,
+        rounds,
+        breathsPerRound,
+        pace: 'fast' as const,
+      };
+      await repository.saveSettings(settings);
 
-    await expect(repository.loadSettings()).resolves.toEqual({
-      ...DEFAULT_SETTINGS,
-      rounds: 4,
-      pace: 'fast',
-    });
+      await expect(repository.loadSettings()).resolves.toEqual(settings);
+    },
+  );
+
+  it.each([4, 5])(
+    'hydrates the original version-one settings shape with %i rounds',
+    async (rounds) => {
+      const storage = new MemoryStorage();
+      const legacySettings = {
+        rounds,
+        breathsPerRound: 40,
+        pace: 'fast',
+      };
+      storage.values.set(
+        'wim-hof.session-settings',
+        JSON.stringify({ version: 1, data: legacySettings }),
+      );
+      const repository = new LocalSessionStorage(storage);
+
+      await expect(repository.loadSettings()).resolves.toEqual(legacySettings);
+    },
+  );
+
+  it.each([2, 6, 3.5])('rejects settings outside the round bounds: %s', async (rounds) => {
+    const storage = new MemoryStorage();
+    storage.values.set(
+      'wim-hof.session-settings',
+      JSON.stringify({
+        version: 1,
+        data: { ...DEFAULT_SETTINGS, rounds },
+      }),
+    );
+    const repository = new LocalSessionStorage(storage);
+
+    await expect(repository.loadSettings()).rejects.toThrow('не пройшли перевірку');
   });
 
   it('rejects corrupted and unsupported-version data instead of replacing it', async () => {

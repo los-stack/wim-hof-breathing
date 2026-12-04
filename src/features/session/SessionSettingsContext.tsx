@@ -13,8 +13,11 @@ import {
   DEFAULT_SETTINGS,
   MAX_ROUNDS,
   MIN_ROUNDS,
+  PACE_OPTIONS,
+  type ProtocolPresetId,
   type BreathingPace,
   type SessionSettings,
+  getProtocolPreset,
 } from './settings';
 import { sessionRepository } from './storage/asyncStorageRepository';
 
@@ -27,6 +30,7 @@ type SessionSettingsContextValue = {
   setRounds: (rounds: number) => void;
   setBreathsPerRound: (breaths: number) => void;
   setPace: (pace: BreathingPace) => void;
+  setPreset: (presetId: ProtocolPresetId) => void;
 };
 
 function getErrorMessage(error: unknown): string {
@@ -106,6 +110,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
 
   const setRounds = useCallback(
     (rounds: number) => {
+      if (!Number.isInteger(rounds)) return;
       updateSettings((current) => ({
         ...current,
         rounds: Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, rounds)),
@@ -124,7 +129,16 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
 
   const setPace = useCallback(
     (pace: BreathingPace) => {
+      if (!Object.prototype.hasOwnProperty.call(PACE_OPTIONS, pace)) return;
       updateSettings((current) => ({ ...current, pace }));
+    },
+    [updateSettings],
+  );
+
+  const setPreset = useCallback(
+    (presetId: ProtocolPresetId) => {
+      const preset = getProtocolPreset(presetId);
+      updateSettings(() => ({ ...preset.settings }));
     },
     [updateSettings],
   );
@@ -143,6 +157,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
       setRounds,
       setBreathsPerRound,
       setPace,
+      setPreset,
     }),
     [
       settings,
@@ -153,6 +168,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
       setRounds,
       setBreathsPerRound,
       setPace,
+      setPreset,
     ],
   );
 
