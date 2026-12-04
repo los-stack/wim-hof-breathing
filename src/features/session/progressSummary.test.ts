@@ -4,6 +4,9 @@ import {
   createProgressSummary,
   formatDuration,
   formatSessionDate,
+  getCurrentPracticeStreak,
+  getPracticeDateKey,
+  getPracticeDateKeys,
 } from './progressSummary';
 import type { CompletedSessionRecord } from '@/types/session';
 
@@ -40,6 +43,52 @@ describe('progress summaries', () => {
       sessionCount: 0,
       roundCount: 0,
       longestSessionMs: null,
+    });
+  });
+
+  describe('practice dates and current streak', () => {
+    it('groups completed sessions by the user local date and skips invalid timestamps', () => {
+      const morning = new Date(2026, 6, 8, 8).getTime();
+      const evening = new Date(2026, 6, 8, 20).getTime();
+      const nextDay = new Date(2026, 6, 9, 0, 5).getTime();
+
+      expect(
+        getPracticeDateKeys([
+          { completedAt: morning },
+          { completedAt: evening },
+          { completedAt: nextDay },
+          { completedAt: Number.NaN },
+          { completedAt: Number.MAX_VALUE },
+        ]),
+      ).toEqual(new Set(['2026-07-08', '2026-07-09']));
+      expect(getPracticeDateKey(Number.NaN)).toBeNull();
+    });
+
+    it('counts consecutive calendar days ending today or yesterday', () => {
+      const today = new Date(2026, 6, 10, 12);
+
+      expect(
+        getCurrentPracticeStreak(
+          new Set(['2026-07-08', '2026-07-09', '2026-07-10']),
+          today,
+        ),
+      ).toBe(3);
+      expect(
+        getCurrentPracticeStreak(new Set(['2026-07-08', '2026-07-09']), today),
+      ).toBe(2);
+    });
+
+    it('returns zero for no recent practice or a gap in the sequence', () => {
+      const today = new Date(2026, 6, 10, 12);
+
+      expect(getCurrentPracticeStreak(new Set(), today)).toBe(0);
+      expect(
+        getCurrentPracticeStreak(new Set(['2026-07-08', '2026-07-10']), today),
+      ).toBe(1);
+      expect(
+        getCurrentPracticeStreak(new Set(['2026-07-07', '2026-07-08']), today),
+      ).toBe(0);
+      expect(getCurrentPracticeStreak(new Set(), new Date(Number.NaN))).toBe(0);
     });
   });
 

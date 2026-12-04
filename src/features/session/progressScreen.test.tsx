@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import ProgressScreen from '../../app/(tabs)/progress';
@@ -56,7 +56,60 @@ describe('ProgressScreen', () => {
     await waitFor(() => {
       expect(getByText('Поки немає практик')).toBeTruthy();
     });
+    expect(getByText('Календар практик')).toBeTruthy();
+    expect(getByText('0 днів')).toBeTruthy();
     expect(queryByText('Завершені сесії')).toBeNull();
+  });
+
+  it('marks a completed practice and lets the user browse months', async () => {
+    const now = new Date();
+    const completedAt = now.getTime();
+    jest.mocked(sessionRepository.loadCompletedSessions).mockResolvedValue([
+      {
+        id: 'today',
+        startedAt: completedAt - 60_000,
+        completedAt,
+        durationMs: 60_000,
+        config: {
+          rounds: 1,
+          breathsPerRound: 30,
+          pace: 'standard',
+          inhaleMs: 2_000,
+          exhaleMs: 2_000,
+          recoveryMs: 15_000,
+        },
+        rounds: [{ roundNumber: 1, durationMs: 1_000 }],
+      },
+    ]);
+
+    const { getByLabelText, getByText } = await renderScreen();
+    const currentMonth = now.toLocaleDateString('uk-UA', {
+      month: 'long',
+      year: 'numeric',
+    });
+    const previousMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() - 1,
+      1,
+    ).toLocaleDateString('uk-UA', {
+      month: 'long',
+      year: 'numeric',
+    });
+
+    await waitFor(() => {
+      expect(getByText('1 день')).toBeTruthy();
+      expect(getByText(currentMonth)).toBeTruthy();
+      expect(getByLabelText(/є практика/)).toBeTruthy();
+    });
+
+    fireEvent.press(getByLabelText('Попередній місяць'));
+    await waitFor(() => {
+      expect(getByText(previousMonth)).toBeTruthy();
+    });
+    fireEvent.press(getByLabelText('Наступний місяць'));
+    await waitFor(() => {
+      expect(getByText(currentMonth)).toBeTruthy();
+    });
   });
 
   it('shows storage failures instead of presenting zero totals', async () => {
@@ -70,5 +123,6 @@ describe('ProgressScreen', () => {
       expect(getByText('Історія пошкоджена.')).toBeTruthy();
     });
     expect(queryByText('Поки немає практик')).toBeNull();
+    expect(queryByText('Календар практик')).toBeNull();
   });
 });

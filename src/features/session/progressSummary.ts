@@ -7,6 +7,60 @@ export type ProgressSummary = {
   longestSessionMs: number | null;
 };
 
+export function getPracticeDateKey(timestamp: number): string | null {
+  if (!Number.isFinite(timestamp)) return null;
+
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return null;
+
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getPracticeDateKeys(
+  sessions: readonly Pick<CompletedSessionRecord, 'completedAt'>[],
+): Set<string> {
+  const practiceDates = new Set<string>();
+
+  for (const session of sessions) {
+    const dateKey = getPracticeDateKey(session.completedAt);
+    if (dateKey !== null) practiceDates.add(dateKey);
+  }
+
+  return practiceDates;
+}
+
+export function getCurrentPracticeStreak(
+  practiceDates: ReadonlySet<string>,
+  today = new Date(),
+): number {
+  if (!Number.isFinite(today.getTime())) return 0;
+
+  const lastPracticeDay = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  let dateKey = getPracticeDateKey(lastPracticeDay.getTime());
+
+  if (dateKey === null || !practiceDates.has(dateKey)) {
+    lastPracticeDay.setDate(lastPracticeDay.getDate() - 1);
+    dateKey = getPracticeDateKey(lastPracticeDay.getTime());
+  }
+  if (dateKey === null || !practiceDates.has(dateKey)) return 0;
+
+  let streak = 0;
+  while (dateKey !== null && practiceDates.has(dateKey)) {
+    streak += 1;
+    lastPracticeDay.setDate(lastPracticeDay.getDate() - 1);
+    dateKey = getPracticeDateKey(lastPracticeDay.getTime());
+  }
+
+  return streak;
+}
+
 function isValidDuration(durationMs: number): boolean {
   return Number.isSafeInteger(durationMs) && durationMs > 0;
 }
