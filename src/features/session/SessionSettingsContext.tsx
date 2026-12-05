@@ -8,9 +8,8 @@ import {
 } from 'react';
 
 import {
+    clampRounds,
     DEFAULT_SETTINGS,
-    MAX_ROUNDS,
-    MIN_ROUNDS,
     type BreathingPace,
     type SessionSettings,
 } from './settings';
@@ -29,8 +28,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<SessionSettings>(DEFAULT_SETTINGS);
 
   const setRounds = useCallback((rounds: number) => {
-    const clamped = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, rounds));
-    setSettings((current) => ({ ...current, rounds: clamped }));
+    setSettings((current) => ({ ...current, rounds: clampRounds(rounds) }));
   }, []);
 
   const setPace = useCallback((pace: BreathingPace) => {

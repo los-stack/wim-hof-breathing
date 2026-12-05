@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -30,19 +30,12 @@ export default function PracticeScreen() {
   const pace = PACE_OPTIONS[settings.pace];
 
   return (
-    <Screen eyebrow="Метод Віма Хофа" title="Практика">
-      <Card>
-        <AppText variant="label">Сесія</AppText>
-        <AppText variant="title" style={styles.cardTitle}>
-          Дихальна сесія
-        </AppText>
-        <AppText variant="body" style={styles.cardText}>
-          30 вдихів, затримка на видиху та відновлювальний вдих. Практикуй
-          лише сидячи або лежачи.
-        </AppText>
-      </Card>
+    <Screen eyebrow="Дихальний метод" title="Практика">
+      <AppText variant="body" style={styles.intro}>
+        Один раунд: вдих, затримка, видих і відновлення.
+      </AppText>
 
-      <Card style={styles.settingsCard}>
+      <Card>
         <Stepper
           label="Раунди"
           value={settings.rounds}
@@ -50,6 +43,9 @@ export default function PracticeScreen() {
           max={MAX_ROUNDS}
           onChange={setRounds}
         />
+        <AppText variant="caption" style={styles.rangeHint}>
+          Обери від 3 до 5 раундів
+        </AppText>
         <View style={styles.divider} />
         <AppText variant="label" style={styles.paceLabel}>
           Темп дихання
@@ -66,30 +62,41 @@ export default function PracticeScreen() {
       </Card>
 
       <Button
-        label="Почати"
+        label="Почати практику"
         variant="filled"
         arrow
         onPress={() => router.push('/safety')}
         style={styles.cta}
       />
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/guide')}
+        style={({ pressed }) => [styles.guideLink, pressed && styles.pressed]}
+      >
+        <AppText variant="caption" color={colors.text}>
+          Як проходить практика
+        </AppText>
+        <AppText variant="caption" color={colors.accent}>
+          →
+        </AppText>
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  cardTitle: {
-    marginTop: spacing.sm,
-  },
-  cardText: {
-    marginTop: spacing.sm,
-  },
-  settingsCard: {
-    marginTop: spacing.md,
+  intro: {
+    marginBottom: spacing.md,
   },
   divider: {
     height: 1,
     backgroundColor: colors.border,
     marginVertical: spacing.lg,
+  },
+  rangeHint: {
+    marginTop: spacing.xs,
+    marginLeft: spacing.xs,
   },
   paceLabel: {
     marginBottom: spacing.sm,
@@ -99,5 +106,16 @@ const styles = StyleSheet.create({
   },
   cta: {
     marginTop: spacing.lg,
+  },
+  guideLink: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

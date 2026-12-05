@@ -52,7 +52,7 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
       <View style={styles.controls}>
         <StepButton
           symbol="−"
-          accessibilityLabel="Зменшити"
+          accessibilityLabel={`Зменшити ${label.toLowerCase()}`}
           disabled={value <= min}
           onPress={() => onChange(value - 1)}
         />
@@ -61,7 +61,7 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
         </AppText>
         <StepButton
           symbol="+"
-          accessibilityLabel="Збільшити"
+          accessibilityLabel={`Збільшити ${label.toLowerCase()}`}
           disabled={value >= max}
           onPress={() => onChange(value + 1)}
         />

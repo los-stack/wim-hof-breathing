@@ -38,6 +38,7 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="guide" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="safety" options={{ animation: 'fade' }} />
             <Stack.Screen name="session" options={{ animation: 'fade' }} />
           </Stack>

@@ -12,13 +12,17 @@ export type SessionSettings = {
   pace: BreathingPace;
 };
 
-export const MIN_ROUNDS = 1;
+export const MIN_ROUNDS = 3;
 export const MAX_ROUNDS = 5;
 
 export const DEFAULT_SETTINGS: SessionSettings = {
   rounds: 3,
   pace: 'standard',
 };
+
+export function clampRounds(rounds: number): number {
+  return Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, rounds));
+}
 
 export const PACE_ORDER: BreathingPace[] = ['slow', 'standard', 'fast'];
 
