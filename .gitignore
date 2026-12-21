@@ -41,3 +41,10 @@ example
 # generated native folders
 /ios
 /android
+
+# Local OpenCode config & AI planning docs
+opencode.jsonc
+AGENTS.md
+SPEC.md
+PLAN.md
+DESIGN.md
