@@ -51,7 +51,8 @@
     "test": "jest --runInBand"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "resolver": "react-native-reanimated/jest/resolver"
   },
   "private": true
 }

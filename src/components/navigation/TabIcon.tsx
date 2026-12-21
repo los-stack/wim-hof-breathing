@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius } from '../../constants/theme';
+import { colors } from '../../constants/theme';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -14,12 +14,15 @@ type TabIconProps = {
 
 export function TabIcon({ name, activeName, focused }: TabIconProps) {
   return (
-    <View style={styles.container}>
-      <View style={[styles.indicator, focused && styles.indicatorActive]} />
+    <View
+      style={[styles.container, focused && styles.containerFocused]}
+      accessible={false}
+    >
       <Ionicons
         name={focused ? activeName : name}
-        size={24}
+        size={22}
         color={focused ? colors.accent : colors.textMuted}
+        accessible={false}
       />
     </View>
   );
@@ -27,16 +30,13 @@ export function TabIcon({ name, activeName, focused }: TabIconProps) {
 
 const styles = StyleSheet.create({
   container: {
+    width: 44,
+    height: 28,
     alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
   },
-  indicator: {
-    width: 18,
-    height: 2,
-    marginBottom: 6,
-    borderRadius: radius.pill,
-    backgroundColor: 'transparent',
-  },
-  indicatorActive: {
-    backgroundColor: colors.accent,
+  containerFocused: {
+    backgroundColor: colors.accentSoft,
   },
 });

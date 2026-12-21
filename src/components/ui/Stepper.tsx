@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, radius, spacing } from '../../constants/theme';
@@ -12,14 +13,14 @@ type StepperProps = {
 };
 
 type StepButtonProps = {
-  symbol: string;
+  icon: 'remove' | 'add';
   accessibilityLabel: string;
   disabled: boolean;
   onPress: () => void;
 };
 
 function StepButton({
-  symbol,
+  icon,
   accessibilityLabel,
   disabled,
   onPress,
@@ -30,7 +31,7 @@ function StepButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={8}
+      hitSlop={4}
       onPress={onPress}
       style={({ pressed }) => [
         styles.stepButton,
@@ -38,9 +39,12 @@ function StepButton({
         disabled && styles.disabled,
       ]}
     >
-      <AppText variant="title" style={styles.symbol}>
-        {symbol}
-      </AppText>
+      <Ionicons
+        name={icon}
+        size={22}
+        color={colors.accent}
+        accessible={false}
+      />
     </Pressable>
   );
 }
@@ -53,16 +57,21 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
       </AppText>
       <View style={styles.controls}>
         <StepButton
-          symbol="−"
+          icon="remove"
           accessibilityLabel={`Зменшити ${label.toLowerCase()}`}
           disabled={value <= min}
           onPress={() => onChange(value - 1)}
         />
-        <AppText variant="title" align="center" style={styles.value}>
+        <AppText
+          variant="metric"
+          align="center"
+          numeric
+          style={styles.value}
+        >
           {value}
         </AppText>
         <StepButton
-          symbol="+"
+          icon="add"
           accessibilityLabel={`Збільшити ${label.toLowerCase()}`}
           disabled={value >= max}
           onPress={() => onChange(value + 1)}
@@ -80,30 +89,26 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
-    marginRight: spacing.sm,
+    marginRight: spacing.md,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   value: {
-    minWidth: 28,
+    minWidth: 36,
   },
   stepButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  symbol: {
-    lineHeight: 26,
+    backgroundColor: colors.background,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.72,
   },
   disabled: {
     opacity: 0.35,

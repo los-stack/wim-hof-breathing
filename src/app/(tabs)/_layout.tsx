@@ -1,10 +1,11 @@
 import { Tabs } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabIcon } from '../../components/navigation/TabIcon';
 import { colors } from '../../constants/theme';
 
-const TAB_BAR_CONTENT_HEIGHT = 64;
+const TAB_BAR_CONTENT_HEIGHT = 56;
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -19,19 +20,20 @@ export default function TabsLayout() {
         tabBarLabelStyle: {
           fontSize: 11,
           lineHeight: 14,
-          fontWeight: '500',
-          letterSpacing: 1.4,
-          textTransform: 'uppercase',
+          fontWeight: '600',
+          letterSpacing: 0,
+          textTransform: 'none',
           marginTop: 2,
         },
         tabBarStyle: {
           backgroundColor: colors.background,
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: colors.border,
           height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
-          paddingTop: 8,
+          paddingTop: 6,
           paddingBottom: insets.bottom,
           elevation: 0,
+          shadowOpacity: 0,
         },
       }}
     >

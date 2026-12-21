@@ -1,90 +1,118 @@
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
-import { colors, radius, spacing } from '../../constants/theme';
+import { colors, radius, shadows, spacing } from '../../constants/theme';
 import { AppText } from './AppText';
 
-type ButtonVariant = 'outline' | 'filled';
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+
+type ButtonSize = 'default' | 'compact';
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
-  arrow?: boolean;
+  size?: ButtonSize;
+  icon?: IoniconName;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  testID?: string;
+};
+
+const VARIANT_STYLES: Record<ButtonVariant, ViewStyle> = {
+  primary: { backgroundColor: colors.accent, ...shadows.ember },
+  secondary: { backgroundColor: colors.accentSoft },
+  ghost: {},
+  destructive: { backgroundColor: colors.warningSoft },
+};
+
+const TEXT_COLORS: Record<ButtonVariant, string> = {
+  primary: colors.onAccent,
+  secondary: colors.accent,
+  ghost: colors.accent,
+  destructive: colors.warning,
 };
 
 export function Button({
   label,
   onPress,
-  variant = 'outline',
-  arrow = false,
+  variant = 'secondary',
+  size = 'default',
+  icon,
   disabled = false,
   style,
+  accessibilityLabel,
+  testID,
 }: ButtonProps) {
-  const isFilled = variant === 'filled';
-  const textColor = isFilled ? colors.onAccent : colors.text;
+  const textColor = TEXT_COLORS[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      testID={testID}
       style={({ pressed }) => [
         styles.base,
-        isFilled ? styles.filled : styles.outline,
+        size === 'compact' ? styles.compactSize : styles.defaultSize,
+        VARIANT_STYLES[variant],
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,
       ]}
     >
-      <AppText variant="body" color={textColor} style={styles.label}>
+      {icon ? (
+        <Ionicons
+          name={icon}
+          size={20}
+          color={textColor}
+          accessible={false}
+        />
+      ) : null}
+      <AppText variant="headline" color={textColor} style={styles.label}>
         {label}
       </AppText>
-      {arrow ? (
-        <AppText variant="body" color={textColor} style={styles.arrow}>
-          →
-        </AppText>
-      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     gap: spacing.sm,
   },
-  outline: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+  defaultSize: {
+    minHeight: 58,
   },
-  filled: {
-    backgroundColor: colors.accent,
+  compactSize: {
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
   },
   pressed: {
-    opacity: 0.84,
+    opacity: 0.78,
+    transform: [{ scale: 0.985 }],
   },
   disabled: {
     opacity: 0.4,
-  },
-  arrow: {
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: 0,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   label: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '600',
-    letterSpacing: 0,
-    textTransform: 'none',
+    textAlign: 'center',
   },
 });

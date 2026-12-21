@@ -1,45 +1,59 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { ProtocolGlyph } from '../../components/practice/ProtocolGlyph';
+import { ProtocolSettingsSheet } from '../../components/practice/ProtocolSettingsSheet';
 import {
   AppText,
+  Backdrop,
   Button,
-  Card,
+  Divider,
+  IconBadge,
   Screen,
-  SegmentedControl,
-  Stepper,
 } from '../../components/ui';
-import { colors, radius, spacing } from '../../constants/theme';
+import {
+  colors,
+  radius,
+  shadows,
+  spacing,
+} from '../../constants/theme';
 import { useSessionHistory } from '../../features/session/SessionHistoryContext';
 import { useSessionSettings } from '../../features/session/SessionSettingsContext';
+import { estimateProtocolMinutes } from '../../features/session/protocolEstimate';
+import { getRoundLabel } from '../../features/session/pluralization';
 import {
-  BREATH_COUNT_OPTIONS,
-  PROTOCOL_PRESETS,
-  MAX_ROUNDS,
-  MIN_ROUNDS,
   PACE_OPTIONS,
-  PACE_ORDER,
+  PROTOCOL_PRESETS,
   formatSeconds,
   getProtocolPresetSelection,
-  type ProtocolPresetSelection,
+  type ProtocolPresetId,
 } from '../../features/session/settings';
 
-const PACE_SEGMENTS = PACE_ORDER.map((id) => ({
-  value: id,
-  label: PACE_OPTIONS[id].label,
-}));
+const PRESET_LABELS: Record<ProtocolPresetId, string> = {
+  slow: 'Повільний',
+  standard: 'Звичний',
+  'four-rounds': '4 раунди',
+  'five-rounds': '5 раундів',
+};
 
 export default function PracticeScreen() {
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const {
     settings,
     loadStatus,
     loadError,
     saveError,
     retryLoad,
-    setRounds,
-    setBreathsPerRound,
-    setPace,
     setPreset,
   } = useSessionSettings();
   const {
@@ -47,222 +61,553 @@ export default function PracticeScreen() {
     saveError: historySaveError,
     retrySave,
   } = useSessionHistory();
-  const pace = PACE_OPTIONS[settings.pace];
-  const breathCountSegments = BREATH_COUNT_OPTIONS.map((count) => ({
-    value: String(count),
-    label: String(count),
-  }));
+
   const presetSelection = getProtocolPresetSelection(settings);
-  const presetOptions: { value: ProtocolPresetSelection; label: string }[] = [
-    ...PROTOCOL_PRESETS.map((preset) => ({
-      value: preset.id,
-      label: preset.name,
-    })),
-    { value: 'custom', label: 'Власний' },
-  ];
   const selectedPreset = PROTOCOL_PRESETS.find(
     (preset) => preset.id === presetSelection,
+  );
+  const pace = PACE_OPTIONS[settings.pace];
+  const minutes = estimateProtocolMinutes(settings);
+  const meta = `${settings.rounds} ${getRoundLabel(settings.rounds)} · ${settings.breathsPerRound} циклів · ~${minutes} хв без затримок`;
+  const todayLabel = new Date().toLocaleDateString('uk-UA', {
+    day: 'numeric',
+    month: 'short',
+  });
+
+  const datePill = (
+    <View style={styles.datePill}>
+      <Ionicons
+        name="calendar-outline"
+        size={14}
+        color={colors.textSecondary}
+        accessible={false}
+      />
+      <AppText
+        variant="caption"
+        color={colors.textSecondary}
+        numeric
+        numberOfLines={1}
+      >
+        {todayLabel}
+      </AppText>
+    </View>
   );
 
   if (loadStatus !== 'ready') {
     return (
-      <Screen eyebrow="Дихальна практика" title="Практика" compactHeader>
-        <Card style={styles.storageNotice}>
-          <AppText variant="label">
+      <Screen
+        title="Практика"
+        subtitle="Щоденний ритуал дихання"
+        ambient={<Backdrop variant="practice" />}
+      >
+        <View
+          style={[
+            styles.stateBlock,
+            loadStatus === 'error' && styles.errorState,
+          ]}
+        >
+          {loadStatus === 'loading' ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : (
+            <IconBadge
+              name="alert-circle-outline"
+              tone="warning"
+              size={44}
+              iconSize={24}
+            />
+          )}
+          <AppText
+            variant="headline"
+            align="center"
+            color={loadStatus === 'error' ? colors.warning : colors.text}
+          >
             {loadStatus === 'loading'
               ? 'Завантаження налаштувань'
               : 'Не вдалося завантажити налаштування'}
           </AppText>
-          <AppText variant="caption" style={styles.storageMessage}>
+          <AppText variant="callout" align="center">
             {loadStatus === 'loading'
               ? 'Зачекай, поки відновляться збережені параметри практики.'
-              : `Дані не змінено. ${loadError}`}
+              : `Дані не змінено. ${loadError ?? 'Невідома помилка сховища.'}`}
           </AppText>
-          {loadStatus === 'error' && (
-            <Button label="Спробувати ще раз" onPress={retryLoad} />
-          )}
-        </Card>
+          {loadStatus === 'error' ? (
+            <Button
+              label="Спробувати ще раз"
+              variant="primary"
+              onPress={retryLoad}
+              style={styles.noticeButton}
+            />
+          ) : null}
+        </View>
       </Screen>
     );
   }
 
   return (
     <Screen
-      eyebrow="Дихальна практика"
       title="Практика"
-      compactHeader
+      subtitle="Щоденний ритуал дихання"
+      headerAccessory={datePill}
+      ambient={<Backdrop variant="practice" />}
       footer={
-        <Button
-          label="Почати практику"
-          variant="filled"
-          onPress={() => router.push('/safety')}
-          disabled={saveStatus === 'saving' || saveStatus === 'error'}
-        />
+        <View style={styles.footer}>
+          <Button
+            label="Почати"
+            icon="play"
+            variant="primary"
+            onPress={() => router.push('/safety')}
+            disabled={saveStatus === 'saving' || saveStatus === 'error'}
+            style={styles.startButton}
+          />
+          <View style={styles.footerHintRow}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={14}
+              color={colors.textMuted}
+              accessible={false}
+            />
+            <AppText variant="caption">
+              Сиди або лежи · не у воді/за кермом
+            </AppText>
+          </View>
+        </View>
       }
     >
-      <Card style={styles.protocolCard}>
-        <AppText variant="label">Протокол</AppText>
-        <AppText variant="body" style={styles.cardText}>
-          30 або 40 циклів активного вдиху й пасивного неповного видиху
-          (приблизно 75% об’єму вдиху). Після останнього видиху — затримка;
-          коли захочеш вдихнути, зроби глибокий вдих і затримай його на 15
-          секунд.
-        </AppText>
-        <AppText variant="caption" color={colors.warning} style={styles.safetyHint}>
-          Практикуй сидячи або лежачи. Ніколи не практикуй у воді, за кермом
-          чи біля механізмів; припини за дискомфорту.
-        </AppText>
-      </Card>
+      <View style={styles.heroShadow}>
+        <View style={styles.heroPanel}>
+          <View style={styles.heroDisc} />
+          <View style={styles.heroRing} />
 
-      <Card style={styles.settingsCard}>
-        <AppText variant="label" style={styles.paceLabel}>
-          Пресет протоколу
-        </AppText>
-        <View style={styles.presetOptions} accessibilityRole="radiogroup">
-          {presetOptions.map((option) => {
-            const selected = option.value === presetSelection;
+          <View style={styles.heroTopRow}>
+            <AppText variant="caption" color={colors.textSecondary}>
+              Обраний протокол
+            </AppText>
+            <View style={styles.estimatePill}>
+              <Ionicons
+                name="time-outline"
+                size={14}
+                color={colors.accent}
+                accessible={false}
+              />
+              <AppText variant="caption" color={colors.accent} numeric>
+                {`~${minutes} хв`}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.glyphWrap}>
+            <ProtocolGlyph size={148} />
+          </View>
+
+          <AppText
+            variant="display"
+            align="center"
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={styles.heroTitle}
+          >
+            {selectedPreset?.name ?? 'Власний'}
+          </AppText>
+          <AppText
+            variant="callout"
+            align="center"
+            numeric
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={[
+              styles.heroMeta,
+              windowWidth < 380 && styles.heroMetaCompact,
+            ]}
+          >
+            {meta}
+          </AppText>
+
+          <Divider style={styles.heroDivider} />
+
+          <View style={styles.timingRow}>
+            <View style={styles.timingCell}>
+              <AppText variant="caption">Вдих</AppText>
+              <AppText variant="headline" numeric>
+                {`${formatSeconds(pace.inhaleMs)} с`}
+              </AppText>
+            </View>
+            <View style={styles.timingSeparator} />
+            <View style={styles.timingCell}>
+              <AppText variant="caption">Видих</AppText>
+              <AppText variant="headline" numeric>
+                {`${formatSeconds(pace.exhaleMs)} с`}
+              </AppText>
+            </View>
+            <View style={styles.timingSeparator} />
+            <View style={styles.timingCell}>
+              <AppText variant="caption">Відновлення</AppText>
+              <AppText variant="headline" numeric>
+                15 с
+              </AppText>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.protocolSection}>
+        <View style={styles.sectionHeader}>
+          <AppText variant="heading" accessibilityRole="header">
+            Протокол
+          </AppText>
+          <Button
+            label="Налаштувати"
+            icon="options-outline"
+            variant="secondary"
+            size="compact"
+            onPress={() => setSettingsVisible(true)}
+          />
+        </View>
+
+        {presetSelection === 'custom' ? (
+          <View style={styles.customNote}>
+            <View style={styles.customDot} />
+            <AppText variant="caption" color={colors.textSecondary}>
+              Власний ритм · змінити можна в «Налаштувати»
+            </AppText>
+          </View>
+        ) : null}
+
+        <View style={styles.presetGrid} accessibilityRole="radiogroup">
+          {PROTOCOL_PRESETS.map((preset) => {
+            const selected = preset.id === presetSelection;
+            const label = PRESET_LABELS[preset.id];
+            const detail = `${preset.settings.rounds} ${getRoundLabel(preset.settings.rounds)} · ${preset.settings.breathsPerRound} циклів`;
+            const titleColor = selected ? colors.onAccent : colors.text;
+            const detailColor = selected ? colors.onAccent : colors.textMuted;
+
             return (
               <Pressable
-                key={option.value}
+                key={preset.id}
                 accessibilityRole="radio"
-                accessibilityLabel={option.label}
+                accessibilityLabel={label}
+                accessibilityHint={detail}
                 accessibilityState={{ selected }}
-                onPress={() => {
-                  if (option.value !== 'custom') setPreset(option.value);
-                }}
-                style={[
-                  styles.presetOption,
-                  selected && styles.presetOptionSelected,
+                onPress={() => setPreset(preset.id)}
+                style={({ pressed }) => [
+                  styles.presetTile,
+                  selected && styles.presetTileSelected,
+                  pressed && styles.pressed,
                 ]}
               >
+                <View style={styles.tileTopRow}>
+                  <AppText
+                    variant="headline"
+                    color={titleColor}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                    style={styles.tileTitle}
+                  >
+                    {label}
+                  </AppText>
+                  <View
+                    style={[
+                      styles.tileMark,
+                      selected && styles.tileMarkSelected,
+                    ]}
+                  >
+                    {selected ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={14}
+                        color={colors.accent}
+                        accessible={false}
+                      />
+                    ) : null}
+                  </View>
+                </View>
                 <AppText
                   variant="caption"
-                  align="center"
-                  color={selected ? colors.accent : colors.textMuted}
+                  color={detailColor}
+                  numeric
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                 >
-                  {option.label}
+                  {detail}
                 </AppText>
               </Pressable>
             );
           })}
         </View>
-        <AppText variant="caption" style={styles.presetDescription}>
-          {selectedPreset?.description ??
-            'Власний варіант у безпечних межах: 3–5 раундів, 30 або 40 циклів і доступний темп.'}
-        </AppText>
-        <View style={styles.divider} />
-        <Stepper
-          label="Раунди"
-          value={settings.rounds}
-          min={MIN_ROUNDS}
-          max={MAX_ROUNDS}
-          onChange={setRounds}
-        />
-        <View style={styles.divider} />
-        <AppText variant="label" style={styles.paceLabel}>
-          Циклів за раунд
-        </AppText>
-        <SegmentedControl
-          options={breathCountSegments}
-          value={String(settings.breathsPerRound)}
-          onChange={(value) => setBreathsPerRound(Number(value))}
-        />
-        <View style={styles.divider} />
-        <View style={styles.paceHeader}>
-          <AppText variant="label">Темп</AppText>
-          <AppText variant="caption">
-            {formatSeconds(pace.inhaleMs)} с / {formatSeconds(pace.exhaleMs)} с
-          </AppText>
-        </View>
-        <SegmentedControl
-          options={PACE_SEGMENTS}
-          value={settings.pace}
-          onChange={setPace}
-        />
-      </Card>
-      {historySaveError && (
-        <Card style={styles.storageNotice}>
-          <AppText variant="label">Історію сесії не збережено</AppText>
-          <AppText variant="caption" style={styles.storageMessage}>
+      </View>
+
+      {historySaveError ? (
+        <View style={[styles.notice, styles.noticeSpacing]}>
+          <View style={styles.noticeHeader}>
+            <IconBadge
+              name="alert-circle-outline"
+              tone="warning"
+              size={32}
+              iconSize={18}
+            />
+            <AppText variant="headline" color={colors.warning}>
+              Історію сесії не збережено
+            </AppText>
+          </View>
+          <AppText variant="callout" style={styles.noticeMessage}>
             {historySaveError}
           </AppText>
-          <Button label="Повторити збереження" onPress={retrySave} />
-        </Card>
-      )}
-      {saveStatus === 'saving' && (
-        <Card style={styles.storageNotice}>
-          <AppText variant="caption">Зберігаємо історію завершеної сесії…</AppText>
-        </Card>
-      )}
-      {saveError && (
-        <Card style={styles.storageNotice}>
-          <AppText variant="label">Налаштування не збережено</AppText>
-          <AppText variant="caption" style={styles.storageMessage}>
+          <Button
+            label="Повторити збереження"
+            variant="primary"
+            size="compact"
+            onPress={retrySave}
+            style={styles.noticeButton}
+          />
+        </View>
+      ) : null}
+
+      {saveStatus === 'saving' ? (
+        <View style={styles.savingNotice}>
+          <ActivityIndicator size="small" color={colors.accent} />
+          <AppText variant="caption" align="center">
+            Зберігаємо історію завершеної сесії…
+          </AppText>
+        </View>
+      ) : null}
+
+      {saveError ? (
+        <View style={[styles.notice, styles.noticeSpacing]}>
+          <View style={styles.noticeHeader}>
+            <IconBadge
+              name="alert-circle-outline"
+              tone="warning"
+              size={32}
+              iconSize={18}
+            />
+            <AppText variant="headline" color={colors.warning}>
+              Налаштування не збережено
+            </AppText>
+          </View>
+          <AppText variant="callout" style={styles.noticeMessage}>
             Зміни діють лише до перезапуску застосунку. {saveError}
           </AppText>
-        </Card>
-      )}
+        </View>
+      ) : null}
+
+      <ProtocolSettingsSheet
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  protocolCard: {
-    padding: spacing.sm,
+  stateBlock: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.md,
   },
-  cardText: {
+  errorState: {
     marginTop: spacing.sm,
-    fontSize: 14,
-    lineHeight: 20,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.warningSoft,
   },
-  safetyHint: {
-    marginTop: spacing.sm,
-  },
-  settingsCard: {
-    marginTop: spacing.sm,
-    padding: spacing.sm,
-  },
-  storageNotice: {
-    marginTop: spacing.sm,
-    padding: spacing.sm,
-  },
-  storageMessage: {
-    marginTop: spacing.xs,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.sm,
-  },
-  paceLabel: {
-    marginBottom: spacing.sm,
-  },
-  presetDescription: {
-    marginTop: spacing.sm,
-  },
-  presetOptions: {
+  datePill: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    minHeight: 32,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
   },
-  presetOption: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+  heroShadow: {
+    borderRadius: radius.xl,
+    ...shadows.soft,
   },
-  presetOptionSelected: {
-    borderColor: colors.accent,
+  heroPanel: {
+    overflow: 'hidden',
+    borderRadius: radius.xl,
+    padding: spacing.md + spacing.xs,
+    backgroundColor: colors.surface,
+  },
+  heroDisc: {
+    position: 'absolute',
+    top: -95,
+    right: -75,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
     backgroundColor: colors.accentSoft,
   },
-  paceHeader: {
+  heroRing: {
+    position: 'absolute',
+    bottom: -90,
+    left: -75,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  estimatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    minHeight: 28,
+    borderRadius: radius.pill,
+    backgroundColor: colors.background,
+  },
+  glyphWrap: {
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  heroTitle: {
+    marginTop: spacing.xs,
+  },
+  heroMeta: {
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  heroMetaCompact: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  heroDivider: {
+    marginTop: spacing.md + spacing.xs,
+    marginBottom: spacing.md,
+  },
+  timingRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+  },
+  timingCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  timingSeparator: {
+    width: StyleSheet.hairlineWidth,
+    height: 32,
+    alignSelf: 'center',
+    backgroundColor: colors.border,
+  },
+  protocolSection: {
+    marginTop: spacing.lg,
+  },
+  sectionHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  customNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  customDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+  },
+  presetGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm + spacing.xs,
+    marginTop: spacing.md,
+  },
+  presetTile: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    minHeight: 86,
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    padding: spacing.md - spacing.xs,
+    borderRadius: radius.lg - spacing.xs,
+    backgroundColor: colors.surface,
+  },
+  presetTileSelected: {
+    backgroundColor: colors.accent,
+    ...shadows.ember,
+  },
+  tileTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  tileTitle: {
+    flex: 1,
+  },
+  tileMark: {
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    backgroundColor: 'transparent',
+  },
+  tileMarkSelected: {
+    borderWidth: 0,
+    backgroundColor: colors.onAccent,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+  notice: {
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.warningSoft,
+  },
+  noticeSpacing: {
+    marginTop: spacing.lg,
+  },
+  noticeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  noticeMessage: {
+    marginTop: spacing.sm,
+  },
+  noticeButton: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
+  },
+  savingNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  footer: {
+    gap: spacing.sm + 2,
+  },
+  startButton: {
+    minHeight: 60,
+  },
+  footerHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs + 2,
   },
 });

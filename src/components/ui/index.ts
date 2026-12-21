@@ -1,6 +1,10 @@
 export { AppText } from './AppText';
-export { Button } from './Button';
-export { Card } from './Card';
+export { Backdrop, type BackdropVariant } from './Backdrop';
+export { BottomSheet } from './BottomSheet';
+export { Button, type ButtonVariant } from './Button';
+export { Divider } from './Divider';
+export { GroupedList, GroupedRow } from './GroupedList';
+export { IconBadge, type IconBadgeTone } from './IconBadge';
 export { Screen } from './Screen';
 export { SegmentedControl } from './SegmentedControl';
 export { Stepper } from './Stepper';

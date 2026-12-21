@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { DarkTheme, ThemeProvider } from 'expo-router/react-navigation';
+import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
@@ -10,9 +10,9 @@ import { SessionHistoryProvider } from '../features/session/SessionHistoryContex
 import { SessionSettingsProvider } from '../features/session/SessionSettingsContext';
 
 const navigationTheme = {
-  ...DarkTheme,
+  ...DefaultTheme,
   colors: {
-    ...DarkTheme.colors,
+    ...DefaultTheme.colors,
     primary: colors.accent,
     background: colors.background,
     card: colors.background,
@@ -32,7 +32,7 @@ export default function RootLayout() {
       <SessionSettingsProvider>
         <SessionHistoryProvider>
           <View style={styles.root}>
-            <StatusBar style="light" />
+            <StatusBar style="dark" />
             <Stack
               screenOptions={{
                 headerShown: false,

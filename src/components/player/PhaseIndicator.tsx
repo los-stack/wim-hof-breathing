@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps, ReactNode } from 'react';
 import { useEffect } from 'react';
 import {
   StyleSheet,
+  View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -13,29 +15,39 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/AppText';
-import { colors, spacing } from '@/constants/theme';
+import {
+  colors,
+  motion,
+  phaseColors,
+  spacing,
+} from '@/constants/theme';
 import { PHASE_LABELS, type BreathPhase } from '@/types/session';
 
-const PHASE_COLORS: Record<BreathPhase, string> = {
-  prepare: colors.accent,
-  inhale: colors.accent,
-  hold: colors.warning,
-  exhale: '#6B8E8E',
-  recovery: colors.accent,
-  complete: colors.accent,
-};
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 type PhaseIndicatorProps = {
   phase: BreathPhase;
   phaseRemainingMs: number;
   phaseElapsedMs?: number;
   label?: string;
+  caption?: string;
+  icon?: IoniconName;
+  showTimer?: boolean;
 };
 
 type PhaseTransitionProps = {
   phase: BreathPhase;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+};
+
+const PHASE_ICONS: Record<BreathPhase, IoniconName> = {
+  prepare: 'hourglass-outline',
+  inhale: 'arrow-up',
+  hold: 'pause',
+  exhale: 'arrow-down',
+  recovery: 'refresh',
+  complete: 'checkmark',
 };
 
 export function PhaseTransition({
@@ -58,8 +70,8 @@ function PhaseTransitionContent({
 
   useEffect(() => {
     opacity.value = withTiming(1, {
-      duration: 220,
-      easing: Easing.out(Easing.quad),
+      duration: motion.duration.short,
+      easing: Easing.out(Easing.cubic),
     });
   }, [opacity]);
 
@@ -79,6 +91,9 @@ export function PhaseIndicator({
   phaseRemainingMs,
   phaseElapsedMs = 0,
   label,
+  caption,
+  icon,
+  showTimer = true,
 }: PhaseIndicatorProps) {
   const formatTime = (ms: number) => {
     if (ms <= 0) return '0:00';
@@ -88,31 +103,60 @@ export function PhaseIndicator({
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
 
-  const phaseColor = PHASE_COLORS[phase];
+  const phaseColor = phaseColors[phase];
   const phaseTime =
     phase === 'hold' ? formatTime(phaseElapsedMs) : formatTime(phaseRemainingMs);
+  const phaseIcon = icon ?? PHASE_ICONS[phase];
 
   return (
     <PhaseTransition phase={phase} style={styles.container}>
+      <View style={[styles.iconWrap, { backgroundColor: phaseColor }]}>
+        <Ionicons
+          name={phaseIcon}
+          size={18}
+          color={colors.onAccent}
+          accessible={false}
+        />
+      </View>
       <AppText
         variant="label"
         color={phaseColor}
         align="center"
-        style={styles.phaseLabel}
+        numberOfLines={2}
+        maxFontSizeMultiplier={1.2}
       >
         {label ?? PHASE_LABELS[phase]}
       </AppText>
-      <AppText
-        variant="display"
-        color={phaseColor}
-        style={styles.timer}
-        accessibilityLiveRegion={phase === 'hold' ? 'polite' : 'none'}
-        accessibilityLabel={
-          phase === 'hold' ? `Затримка, минуло ${phaseTime}` : phaseTime
-        }
-      >
-        {phaseTime}
-      </AppText>
+      {showTimer && phase !== 'complete' ? (
+        <AppText
+          variant="timer"
+          color={phaseColor}
+          align="center"
+          numeric
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          maxFontSizeMultiplier={1.3}
+          accessibilityLiveRegion={phase === 'hold' ? 'polite' : 'none'}
+          accessibilityLabel={
+            phase === 'hold' ? `Затримка, минуло ${phaseTime}` : phaseTime
+          }
+        >
+          {phaseTime}
+        </AppText>
+      ) : null}
+      {caption ? (
+        <AppText
+          variant="callout"
+          color={colors.textSecondary}
+          align="center"
+          numeric
+          numberOfLines={1}
+          style={styles.caption}
+        >
+          {caption}
+        </AppText>
+      ) : null}
     </PhaseTransition>
   );
 }
@@ -123,15 +167,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     maxWidth: '100%',
   },
-  phaseLabel: {
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 1.1,
+  iconWrap: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+    marginBottom: 2,
   },
-  timer: {
-    fontVariant: ['tabular-nums'],
-    fontSize: 40,
-    lineHeight: 46,
-    letterSpacing: -1.2,
+  caption: {
+    marginTop: 2,
   },
 });

@@ -1,14 +1,6 @@
-import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 
-import { AppText } from '@/components/ui/AppText';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 
 type RoundCounterProps = {
   currentRound: number; // 1-based
@@ -30,98 +22,63 @@ export function RoundCounter({
     totalCycles,
     completedRounds * totalBreaths + breathsCompleted,
   );
-  const progress = totalCycles > 0 ? completedCycles / totalCycles : 0;
-  const animatedProgress = useSharedValue(progress);
-
-  useEffect(() => {
-    animatedProgress.value = withTiming(progress, {
-      duration: 220,
-      easing: Easing.out(Easing.quad),
-    });
-  }, [animatedProgress, progress]);
-
-  const progressBarStyle = useAnimatedStyle(() => ({
-    width: `${animatedProgress.value * 100}%`,
-  }));
+  const visibleRound = Math.min(currentRound, totalRounds);
+  const visibleBreath = Math.min(breathsCompleted, totalBreaths);
 
   return (
-    <View style={styles.container}>
-      <View
-        style={styles.progressTrack}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Прогрес дихальної сесії"
-        accessibilityValue={{ min: 0, max: totalCycles, now: completedCycles }}
-      >
-        <Animated.View style={[styles.progressFill, progressBarStyle]} />
-      </View>
+    <View
+      style={styles.container}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Раунд ${visibleRound} з ${totalRounds}. Цикл ${visibleBreath} з ${totalBreaths}`}
+      accessibilityValue={{
+        min: 0,
+        max: totalCycles,
+        now: completedCycles,
+      }}
+    >
+      {Array.from({ length: totalRounds }, (_, index) => {
+        const completed = index < completedRounds;
+        const current =
+          !completed &&
+          index === currentRound - 1 &&
+          currentRound <= totalRounds;
 
-      <View style={styles.indicators}>
-        {Array.from({ length: totalRounds }, (_, i) => (
+        return (
           <View
-            key={i}
+            key={index}
             accessible={false}
             style={[
-              styles.indicator,
-              i < completedRounds && styles.indicatorCompleted,
-              i === currentRound - 1 &&
-                currentRound <= totalRounds &&
-                styles.indicatorCurrent,
+              styles.segment,
+              completed && styles.segmentCompleted,
+              current && styles.segmentCurrent,
             ]}
           />
-        ))}
-      </View>
-
-      <View style={styles.labelRow}>
-        <AppText variant="caption" color={colors.textMuted}>
-          Раунд {Math.min(currentRound, totalRounds)} з {totalRounds}
-        </AppText>
-        <AppText variant="caption" color={colors.textMuted}>
-          Цикл {Math.min(breathsCompleted, totalBreaths)} з {totalBreaths}
-        </AppText>
-      </View>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    width: '100%',
-    gap: spacing.sm,
-  },
-  progressTrack: {
-    height: 3,
-    backgroundColor: colors.borderStrong,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.accent,
-    borderRadius: radius.pill,
-  },
-  indicators: {
     flexDirection: 'row',
-    justifyContent: 'flex-start',
-    gap: spacing.sm,
-  },
-  indicator: {
-    width: 7,
-    height: 7,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    backgroundColor: 'transparent',
-  },
-  indicatorCompleted: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  indicatorCurrent: {
-    borderColor: colors.accent,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  segment: {
+    width: 26,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: colors.borderStrong,
+  },
+  segmentCompleted: {
+    backgroundColor: colors.accent,
+  },
+  segmentCurrent: {
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
   },
 });

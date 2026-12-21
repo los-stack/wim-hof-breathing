@@ -6,8 +6,10 @@ import { colors, spacing } from '../../constants/theme';
 import { AppText } from './AppText';
 
 type ScreenProps = {
-  eyebrow?: string;
   title?: string;
+  subtitle?: string;
+  headerAccessory?: ReactNode;
+  ambient?: ReactNode;
   scroll?: boolean;
   insetBottom?: boolean;
   compactHeader?: boolean;
@@ -16,8 +18,10 @@ type ScreenProps = {
 };
 
 export function Screen({
-  eyebrow,
   title,
+  subtitle,
+  headerAccessory,
+  ambient,
   scroll = true,
   insetBottom = false,
   compactHeader = false,
@@ -27,20 +31,30 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const paddingTop = insets.top + spacing.lg;
   const paddingBottom = spacing.xl + (insetBottom ? insets.bottom : 0);
+  const hasHeader = Boolean(title || subtitle || headerAccessory);
 
   const content = (
     <>
-      {eyebrow || title ? (
+      {hasHeader ? (
         <View style={[styles.header, compactHeader && styles.compactHeader]}>
-          {eyebrow ? <AppText variant="label">{eyebrow}</AppText> : null}
-          {title ? (
-            <AppText
-              variant={compactHeader ? 'title' : 'display'}
-              style={styles.title}
-              accessibilityRole="header"
-            >
-              {title}
-            </AppText>
+          <View style={styles.headerText}>
+            {title ? (
+              <AppText
+                variant="title"
+                accessibilityRole="header"
+                style={styles.title}
+              >
+                {title}
+              </AppText>
+            ) : null}
+            {subtitle ? (
+              <AppText variant="callout" style={styles.subtitle}>
+                {subtitle}
+              </AppText>
+            ) : null}
+          </View>
+          {headerAccessory ? (
+            <View style={styles.headerAccessory}>{headerAccessory}</View>
           ) : null}
         </View>
       ) : null}
@@ -48,46 +62,60 @@ export function Screen({
     </>
   );
 
-  if (scroll) {
-    if (footer) {
-      return (
-        <View style={styles.root}>
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={[
-              styles.content,
-              { paddingTop, paddingBottom: spacing.md },
-            ]}
-            showsVerticalScrollIndicator={false}
-          >
-            {content}
-          </ScrollView>
-          <View
-            style={[
-              styles.footer,
-              { paddingBottom: insetBottom ? insets.bottom + spacing.sm : spacing.sm },
-            ]}
-          >
-            {footer}
-          </View>
-        </View>
-      );
-    }
-
-    return (
-      <ScrollView
-        style={styles.root}
-        contentContainerStyle={[styles.content, { paddingTop, paddingBottom }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {content}
-      </ScrollView>
-    );
-  }
+  const footerContent = footer ? (
+    <View
+      style={[
+        styles.footer,
+        {
+          paddingBottom: (insetBottom ? insets.bottom : 0) + spacing.md,
+        },
+      ]}
+    >
+      {footer}
+    </View>
+  ) : null;
 
   return (
-    <View style={[styles.root, styles.content, { paddingTop, paddingBottom }]}>
-      {content}
+    <View style={styles.root}>
+      {ambient ? (
+        <View
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+        >
+          {ambient}
+        </View>
+      ) : null}
+      {scroll ? (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop,
+              paddingBottom: footer ? spacing.lg : paddingBottom,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {content}
+        </ScrollView>
+      ) : (
+        <View
+          style={[
+            styles.content,
+            styles.nonScrollContent,
+            {
+              paddingTop,
+              paddingBottom: footer ? spacing.lg : paddingBottom,
+            },
+          ]}
+        >
+          {content}
+        </View>
+      )}
+      {footerContent}
     </View>
   );
 }
@@ -102,26 +130,42 @@ const styles = StyleSheet.create({
   },
   content: {
     alignSelf: 'center',
-    paddingHorizontal: spacing.lg,
     width: '100%',
     maxWidth: 480,
+    paddingHorizontal: spacing.lg,
+  },
+  nonScrollContent: {
+    flex: 1,
   },
   header: {
-    marginBottom: spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginBottom: spacing.lg,
   },
   compactHeader: {
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  headerText: {
+    flex: 1,
+  },
+  headerAccessory: {
+    paddingTop: spacing.xs,
   },
   title: {
-    marginTop: spacing.sm,
+    marginTop: 0,
+  },
+  subtitle: {
+    marginTop: spacing.xs,
   },
   footer: {
     alignSelf: 'center',
     width: '100%',
     maxWidth: 480,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
   },
