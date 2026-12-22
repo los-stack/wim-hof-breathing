@@ -337,6 +337,15 @@ export default function PracticeScreen() {
             );
           })}
         </View>
+
+        <Button
+          label="Як проходить практика"
+          icon="book-outline"
+          variant="ghost"
+          size="compact"
+          onPress={() => router.push('/guide')}
+          style={styles.guideButton}
+        />
       </View>
 
       {historySaveError ? (
@@ -544,6 +553,10 @@ const styles = StyleSheet.create({
   presetTileSelected: {
     backgroundColor: colors.accent,
     ...shadows.ember,
+  },
+  guideButton: {
+    marginTop: spacing.sm,
+    alignSelf: 'flex-start',
   },
   tileTopRow: {
     flexDirection: 'row',

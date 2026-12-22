@@ -7,7 +7,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { colors } from '../constants/theme';
 import { SessionHistoryProvider } from '../features/session/SessionHistoryContext';
-import { SessionSettingsProvider } from '../features/session/SessionSettingsContext';
+import {
+  SessionSettingsProvider,
+  useSessionSettings,
+} from '../features/session/SessionSettingsContext';
+import { useReminderBootstrap } from '../features/session/useReminderBootstrap';
 
 const navigationTheme = {
   ...DefaultTheme,
@@ -22,6 +26,12 @@ const navigationTheme = {
   },
 };
 
+function ReminderBootstrap() {
+  const { settings, loadStatus } = useSessionSettings();
+  useReminderBootstrap(loadStatus === 'ready', settings.remindersEnabled);
+  return null;
+}
+
 export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
@@ -30,6 +40,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <SessionSettingsProvider>
+        <ReminderBootstrap />
         <SessionHistoryProvider>
           <View style={styles.root}>
             <StatusBar style="dark" />
@@ -42,6 +53,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="safety" options={{ animation: 'fade' }} />
               <Stack.Screen name="session" options={{ animation: 'fade' }} />
+              <Stack.Screen name="guide" options={{ animation: 'fade' }} />
             </Stack>
           </View>
         </SessionHistoryProvider>

@@ -1,8 +1,13 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { colors, spacing } from '../../constants/theme';
 import { useSessionSettings } from '../../features/session/SessionSettingsContext';
 import { estimateProtocolMinutes } from '../../features/session/protocolEstimate';
+import {
+  getReminderErrorMessage,
+  syncDailyPracticeReminder,
+} from '../../features/session/reminders';
 import {
   BREATH_COUNT_OPTIONS,
   MAX_ROUNDS,
@@ -28,14 +33,91 @@ const BREATH_COUNT_SEGMENTS = BREATH_COUNT_OPTIONS.map((count) => ({
   label: String(count),
 }));
 
+type CueRowProps = {
+  label: string;
+  description: string;
+  value: boolean;
+  disabled?: boolean;
+  onValueChange: (value: boolean) => void;
+};
+
+function CueRow({
+  label,
+  description,
+  value,
+  disabled = false,
+  onValueChange,
+}: CueRowProps) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      style={({ pressed }) => [
+        styles.toggleRow,
+        pressed && !disabled && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <View style={styles.toggleText}>
+        <AppText variant="headline">{label}</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {description}
+        </AppText>
+      </View>
+      <View pointerEvents="none">
+        <Switch
+          value={value}
+          disabled={disabled}
+          accessible={false}
+          onValueChange={onValueChange}
+          trackColor={{ false: colors.border, true: colors.accent }}
+          thumbColor={value ? colors.onAccent : colors.background}
+          ios_backgroundColor={colors.border}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 export function ProtocolSettingsSheet({
   visible,
   onClose,
 }: ProtocolSettingsSheetProps) {
-  const { settings, setRounds, setBreathsPerRound, setPace } =
-    useSessionSettings();
+  const {
+    settings,
+    setRounds,
+    setBreathsPerRound,
+    setPace,
+    setHapticsEnabled,
+    setAudioEnabled,
+    setRemindersEnabled,
+  } = useSessionSettings();
   const pace = PACE_OPTIONS[settings.pace];
   const minutes = estimateProtocolMinutes(settings);
+  const [reminderPending, setReminderPending] = useState(false);
+
+  const handleRemindersChange = async (enabled: boolean) => {
+    if (reminderPending) return;
+    if (!enabled) {
+      setRemindersEnabled(false);
+      void syncDailyPracticeReminder(false);
+      return;
+    }
+
+    setReminderPending(true);
+    const result = await syncDailyPracticeReminder(true, {
+      requestPermission: true,
+    });
+    setReminderPending(false);
+    if (result.status === 'scheduled') {
+      setRemindersEnabled(true);
+      return;
+    }
+    Alert.alert('Нагадування не увімкнено', getReminderErrorMessage(result));
+  };
 
   return (
     <BottomSheet
@@ -96,6 +178,38 @@ export function ProtocolSettingsSheet({
           {' '}видих
         </AppText>
       </View>
+      <Divider style={styles.divider} />
+
+      <View style={styles.field}>
+        <AppText variant="label">Підказки</AppText>
+        <CueRow
+          label="Вібрація"
+          description="Легкий відгук на зміну фаз"
+          value={settings.hapticsEnabled}
+          onValueChange={setHapticsEnabled}
+        />
+        <Divider />
+        <CueRow
+          label="Звук"
+          description="Короткий сигнал на зміну фаз"
+          value={settings.audioEnabled}
+          onValueChange={setAudioEnabled}
+        />
+        <Divider />
+        <CueRow
+          label="Нагадування"
+          description={
+            reminderPending
+              ? 'Запитуємо дозвіл на сповіщення…'
+              : 'Щоденне нагадування о 9:00'
+          }
+          value={settings.remindersEnabled}
+          disabled={reminderPending}
+          onValueChange={(enabled) => {
+            void handleRemindersChange(enabled);
+          }}
+        />
+      </View>
     </BottomSheet>
   );
 }
@@ -106,6 +220,24 @@ const styles = StyleSheet.create({
   },
   divider: {
     marginVertical: spacing.md,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: 48,
+    paddingVertical: spacing.xs,
+  },
+  toggleText: {
+    flex: 1,
+    gap: 2,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+  disabled: {
+    opacity: 0.55,
   },
   footer: {
     gap: spacing.sm,

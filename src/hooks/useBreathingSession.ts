@@ -47,6 +47,7 @@ function createInitialState(config: SessionConfig): SessionState {
     sessionElapsedMs: 0,
     roundsCompleted: 0,
     roundDurationsMs: [],
+    roundHoldDurationsMs: [],
     startedAt: null,
   };
 }
@@ -70,6 +71,7 @@ export function useBreathingSession(
   const configRef = useRef(config);
   const sessionRunRef = useRef<SessionRun | null>(null);
   const reportedSessionIdRef = useRef<string | null>(null);
+  const onCompletedRef = useRef(onCompleted);
   const frameRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const phaseStartedAtRef = useRef(0);
@@ -83,6 +85,10 @@ export function useBreathingSession(
   useEffect(() => {
     configRef.current = config;
   }, [config]);
+
+  useEffect(() => {
+    onCompletedRef.current = onCompleted;
+  }, [onCompleted]);
 
   const commit = useCallback((next: SessionState) => {
     stateRef.current = next;
@@ -206,7 +212,7 @@ export function useBreathingSession(
           );
           if (completedSession) {
             reportedSessionIdRef.current = run.id;
-            onCompleted?.(completedSession);
+            onCompletedRef.current?.(completedSession);
           }
         }
         lastUiUpdateAtRef.current = now;
@@ -225,7 +231,7 @@ export function useBreathingSession(
         frameRef.current = requestAnimationFrame(tick);
       }
     },
-    [commit, moveToNextPhase, onCompleted],
+    [commit, moveToNextPhase],
   );
 
   const scheduleFrame = useCallback(() => {
@@ -301,7 +307,20 @@ export function useBreathingSession(
     const now = getNow();
     const sessionElapsed =
       sessionElapsedBaseRef.current + now - sessionStartedAtRef.current;
-    const next = moveToNextPhase(current, now, true);
+    const holdDurationMs = Math.round(
+      phaseElapsedBaseRef.current + now - phaseStartedAtRef.current,
+    );
+    const next = moveToNextPhase(
+      {
+        ...current,
+        roundHoldDurationsMs: [
+          ...current.roundHoldDurationsMs,
+          holdDurationMs,
+        ],
+      },
+      now,
+      true,
+    );
     commit({ ...next, sessionElapsedMs: sessionElapsed });
     lastUiUpdateAtRef.current = now;
   }, [commit, moveToNextPhase]);

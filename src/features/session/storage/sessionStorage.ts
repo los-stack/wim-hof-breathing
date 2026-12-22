@@ -4,6 +4,7 @@ import {
   MIN_ROUNDS,
   PACE_OPTIONS,
   isValidSessionSettings,
+  normalizeSessionSettings,
   type SessionSettings,
 } from '../settings';
 import type { CompletedSessionRecord, SessionConfig } from '@/types/session';
@@ -87,7 +88,10 @@ export function isCompletedSessionRecord(
       isRecord(round) &&
       round.roundNumber === index + 1 &&
       Number.isFinite(round.durationMs) &&
-      (round.durationMs as number) > 0,
+      (round.durationMs as number) > 0 &&
+      (round.holdDurationMs === undefined ||
+        (Number.isFinite(round.holdDurationMs) &&
+          (round.holdDurationMs as number) >= 0)),
   );
 }
 
@@ -129,7 +133,9 @@ export class LocalSessionStorage implements SessionRepository {
   async loadSettings(): Promise<SessionSettings | null> {
     const raw = await this.storage.getItem(SETTINGS_KEY);
     if (raw === null) return null;
-    return parseEnvelope(raw, SETTINGS_KEY, isSessionSettings);
+    return normalizeSessionSettings(
+      parseEnvelope(raw, SETTINGS_KEY, isSessionSettings),
+    );
   }
 
   saveSettings(settings: SessionSettings): Promise<void> {
@@ -139,8 +145,9 @@ export class LocalSessionStorage implements SessionRepository {
       );
     }
 
+    const normalized = normalizeSessionSettings(settings);
     return this.enqueueWrite(() =>
-      this.storage.setItem(SETTINGS_KEY, serializeEnvelope(settings)),
+      this.storage.setItem(SETTINGS_KEY, serializeEnvelope(normalized)),
     );
   }
 

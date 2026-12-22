@@ -18,6 +18,8 @@ export type CompletedSessionRecord = {
   rounds: {
     roundNumber: number;
     durationMs: number;
+    /** Retained exhale hold for the round. Absent on records saved before v2. */
+    holdDurationMs?: number;
   }[];
 };
 
@@ -34,6 +36,7 @@ export type SessionState = {
   sessionElapsedMs: number;
   roundsCompleted: number;
   roundDurationsMs: number[];
+  roundHoldDurationsMs: number[];
   startedAt: number | null;
 };
 

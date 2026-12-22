@@ -11,7 +11,16 @@ export type SessionSettings = {
   rounds: number;
   breathsPerRound: number;
   pace: BreathingPace;
+  hapticsEnabled: boolean;
+  audioEnabled: boolean;
+  remindersEnabled: boolean;
 };
+
+export const DEFAULT_CUE_SETTINGS = {
+  hapticsEnabled: true,
+  audioEnabled: true,
+  remindersEnabled: false,
+} as const;
 
 export type ProtocolPresetId =
   | 'slow'
@@ -35,6 +44,7 @@ export const DEFAULT_SETTINGS: SessionSettings = {
   rounds: 3,
   breathsPerRound: 30,
   pace: 'standard',
+  ...DEFAULT_CUE_SETTINGS,
 };
 
 export const PACE_ORDER: BreathingPace[] = ['slow', 'standard', 'fast'];
@@ -50,7 +60,7 @@ export const PROTOCOL_PRESETS: readonly ProtocolPreset[] = [
     id: 'slow',
     name: 'Повільний темп',
     description: '3 раунди, 30 циклів за раунд, повільний темп.',
-    settings: { rounds: 3, breathsPerRound: 30, pace: 'slow' },
+    settings: { ...DEFAULT_CUE_SETTINGS, rounds: 3, breathsPerRound: 30, pace: 'slow' },
   },
   {
     id: 'standard',
@@ -62,13 +72,13 @@ export const PROTOCOL_PRESETS: readonly ProtocolPreset[] = [
     id: 'four-rounds',
     name: 'Чотири раунди',
     description: '4 раунди, 40 циклів за раунд, середній темп.',
-    settings: { rounds: 4, breathsPerRound: 40, pace: 'standard' },
+    settings: { ...DEFAULT_CUE_SETTINGS, rounds: 4, breathsPerRound: 40, pace: 'standard' },
   },
   {
     id: 'five-rounds',
     name: 'П’ять раундів',
     description: '5 раундів, 40 циклів за раунд, середній темп.',
-    settings: { rounds: 5, breathsPerRound: 40, pace: 'standard' },
+    settings: { ...DEFAULT_CUE_SETTINGS, rounds: 5, breathsPerRound: 40, pace: 'standard' },
   },
 ];
 
@@ -78,14 +88,41 @@ export function isValidSessionSettings(value: unknown): value is SessionSettings
   }
 
   const settings = value as Record<string, unknown>;
+  const hasValidCues = (
+    [
+      'hapticsEnabled',
+      'audioEnabled',
+      'remindersEnabled',
+    ] as const
+  ).every(
+    (key) =>
+      settings[key] === undefined || typeof settings[key] === 'boolean',
+  );
+
   return (
     Number.isInteger(settings.rounds) &&
     (settings.rounds as number) >= MIN_ROUNDS &&
     (settings.rounds as number) <= MAX_ROUNDS &&
     BREATH_COUNT_OPTIONS.includes(settings.breathsPerRound as 30 | 40) &&
     typeof settings.pace === 'string' &&
-    Object.prototype.hasOwnProperty.call(PACE_OPTIONS, settings.pace)
+    Object.prototype.hasOwnProperty.call(PACE_OPTIONS, settings.pace) &&
+    hasValidCues
   );
+}
+
+export function normalizeSessionSettings(
+  settings: SessionSettings,
+): SessionSettings {
+  return {
+    rounds: settings.rounds,
+    breathsPerRound: settings.breathsPerRound,
+    pace: settings.pace,
+    hapticsEnabled:
+      settings.hapticsEnabled ?? DEFAULT_CUE_SETTINGS.hapticsEnabled,
+    audioEnabled: settings.audioEnabled ?? DEFAULT_CUE_SETTINGS.audioEnabled,
+    remindersEnabled:
+      settings.remindersEnabled ?? DEFAULT_CUE_SETTINGS.remindersEnabled,
+  };
 }
 
 export function getProtocolPresetSelection(

@@ -7,7 +7,7 @@ import {
 } from './sessionStorage';
 import { createCompletedSessionRecord } from '../sessionCompletion';
 import type { SessionConfig, SessionState } from '@/types/session';
-import { DEFAULT_SETTINGS } from '../settings';
+import { DEFAULT_CUE_SETTINGS, DEFAULT_SETTINGS } from '../settings';
 
 class MemoryStorage implements KeyValueStorage {
   readonly values = new Map<string, string>();
@@ -44,6 +44,8 @@ function completeState(status: SessionState['status'] = 'complete'): SessionStat
     sessionElapsedMs: 90000,
     roundsCompleted: status === 'complete' ? 3 : 0,
     roundDurationsMs: status === 'complete' ? [25000, 30000, 35000] : [],
+    roundHoldDurationsMs:
+      status === 'complete' ? [15000, 18000, 21000] : [],
     startedAt: 1000,
   };
 }
@@ -84,7 +86,10 @@ describe('LocalSessionStorage', () => {
       );
       const repository = new LocalSessionStorage(storage);
 
-      await expect(repository.loadSettings()).resolves.toEqual(legacySettings);
+      await expect(repository.loadSettings()).resolves.toEqual({
+        ...legacySettings,
+        ...DEFAULT_CUE_SETTINGS,
+      });
     },
   );
 
@@ -142,6 +147,89 @@ describe('LocalSessionStorage', () => {
 
     await expect(repository.loadSettings()).rejects.toBe(failure);
     await expect(repository.saveSettings(DEFAULT_SETTINGS)).rejects.toBe(failure);
+  });
+
+  it('stores round hold durations and accepts legacy rounds without them', async () => {
+    const storage = new MemoryStorage();
+    const repository = new LocalSessionStorage(storage);
+    const session = createCompletedSessionRecord(
+      completeState(),
+      'session-with-holds',
+      config,
+      1000,
+      91000,
+    );
+    if (!session) throw new Error('Expected a completed session record.');
+
+    expect(session.rounds.map((round) => round.holdDurationMs)).toEqual([
+      15000, 18000, 21000,
+    ]);
+    await repository.saveCompletedSession(session);
+    await expect(repository.loadCompletedSessions()).resolves.toEqual([session]);
+
+    const legacy = {
+      ...session,
+      id: 'session-legacy',
+      rounds: session.rounds.map(({ roundNumber, durationMs }) => ({
+        roundNumber,
+        durationMs,
+      })),
+    };
+    storage.values.set(
+      'wim-hof.completed-sessions',
+      JSON.stringify({ version: 1, data: [legacy] }),
+    );
+    await expect(repository.loadCompletedSessions()).resolves.toEqual([legacy]);
+
+    storage.values.set(
+      'wim-hof.completed-sessions',
+      JSON.stringify({
+        version: 1,
+        data: [
+          {
+            ...session,
+            rounds: session.rounds.map((round, index) =>
+              index === 0 ? { ...round, holdDurationMs: -1 } : round,
+            ),
+          },
+        ],
+      }),
+    );
+    await expect(repository.loadCompletedSessions()).rejects.toThrow(
+      'не пройшли перевірку',
+    );
+  });
+
+  it('rejects history with duplicate identifiers or malformed rounds', async () => {
+    const storage = new MemoryStorage();
+    const repository = new LocalSessionStorage(storage);
+    const session = createCompletedSessionRecord(
+      completeState(),
+      'session-duplicate',
+      config,
+      1000,
+      91000,
+    );
+    if (!session) throw new Error('Expected a completed session record.');
+
+    storage.values.set(
+      'wim-hof.completed-sessions',
+      JSON.stringify({ version: 1, data: [session, session] }),
+    );
+    await expect(repository.loadCompletedSessions()).rejects.toThrow(
+      'повторні ідентифікатори',
+    );
+
+    storage.values.set(
+      'wim-hof.completed-sessions',
+      JSON.stringify({
+        version: 1,
+        data: [{ ...session, rounds: session.rounds.slice(0, 2) }],
+      }),
+    );
+    await expect(repository.loadCompletedSessions()).rejects.toThrow(
+      'не пройшли перевірку',
+    );
   });
 
   it('stores a completed session once, even when the same completion is retried', async () => {

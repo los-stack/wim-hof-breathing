@@ -122,3 +122,16 @@ export function formatDuration(durationMs: number): string {
     ? `${hours} год`
     : `${hours} год ${remainingMinutes} хв`;
 }
+
+export function formatHoldDuration(durationMs: number): string {
+  if (!Number.isFinite(durationMs) || durationMs < 0) return '—';
+
+  const seconds = Math.round(durationMs / 1000);
+  if (seconds < 60) return `${seconds} с`;
+
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return remainingSeconds === 0
+    ? `${minutes} хв`
+    : `${minutes} хв ${remainingSeconds} с`;
+}

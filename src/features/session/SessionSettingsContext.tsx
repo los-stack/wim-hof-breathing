@@ -14,6 +14,7 @@ import {
   MAX_ROUNDS,
   MIN_ROUNDS,
   PACE_OPTIONS,
+  normalizeSessionSettings,
   type ProtocolPresetId,
   type BreathingPace,
   type SessionSettings,
@@ -31,6 +32,9 @@ type SessionSettingsContextValue = {
   setBreathsPerRound: (breaths: number) => void;
   setPace: (pace: BreathingPace) => void;
   setPreset: (presetId: ProtocolPresetId) => void;
+  setHapticsEnabled: (enabled: boolean) => void;
+  setAudioEnabled: (enabled: boolean) => void;
+  setRemindersEnabled: (enabled: boolean) => void;
 };
 
 function getErrorMessage(error: unknown): string {
@@ -64,7 +68,9 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
     try {
       const savedSettings = await sessionRepository.loadSettings();
       if (!mountedRef.current || revision !== loadRevisionRef.current) return;
-      const restored = savedSettings ?? DEFAULT_SETTINGS;
+      const restored = normalizeSessionSettings(
+        savedSettings ?? DEFAULT_SETTINGS,
+      );
       settingsRef.current = restored;
       setSettings(restored);
       setLoadStatus('ready');
@@ -138,7 +144,33 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
   const setPreset = useCallback(
     (presetId: ProtocolPresetId) => {
       const preset = getProtocolPreset(presetId);
-      updateSettings(() => ({ ...preset.settings }));
+      updateSettings((current) => ({
+        ...preset.settings,
+        hapticsEnabled: current.hapticsEnabled,
+        audioEnabled: current.audioEnabled,
+        remindersEnabled: current.remindersEnabled,
+      }));
+    },
+    [updateSettings],
+  );
+
+  const setHapticsEnabled = useCallback(
+    (enabled: boolean) => {
+      updateSettings((current) => ({ ...current, hapticsEnabled: enabled }));
+    },
+    [updateSettings],
+  );
+
+  const setAudioEnabled = useCallback(
+    (enabled: boolean) => {
+      updateSettings((current) => ({ ...current, audioEnabled: enabled }));
+    },
+    [updateSettings],
+  );
+
+  const setRemindersEnabled = useCallback(
+    (enabled: boolean) => {
+      updateSettings((current) => ({ ...current, remindersEnabled: enabled }));
     },
     [updateSettings],
   );
@@ -158,6 +190,9 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
       setBreathsPerRound,
       setPace,
       setPreset,
+      setHapticsEnabled,
+      setAudioEnabled,
+      setRemindersEnabled,
     }),
     [
       settings,
@@ -169,6 +204,9 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
       setBreathsPerRound,
       setPace,
       setPreset,
+      setHapticsEnabled,
+      setAudioEnabled,
+      setRemindersEnabled,
     ],
   );
 

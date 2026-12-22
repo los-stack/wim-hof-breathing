@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { estimateProtocolMinutes } from './protocolEstimate';
-import type { SessionSettings } from './settings';
+import { DEFAULT_CUE_SETTINGS, type SessionSettings } from './settings';
 
 function settings(overrides: Partial<SessionSettings>): SessionSettings {
   return {
     rounds: 3,
     breathsPerRound: 30,
     pace: 'standard',
+    ...DEFAULT_CUE_SETTINGS,
     ...overrides,
   };
 }

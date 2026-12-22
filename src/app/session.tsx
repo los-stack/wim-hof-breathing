@@ -19,7 +19,7 @@ import {
   RoundCounter,
   SessionControls,
 } from '@/components/player';
-import { AppText, Button, IconBadge } from '@/components/ui';
+import { AppText, Button, Divider, IconBadge } from '@/components/ui';
 import {
   colors,
   phaseColors,
@@ -30,8 +30,11 @@ import {
 import { useSessionHistory } from '@/features/session/SessionHistoryContext';
 import { useSessionSettings } from '@/features/session/SessionSettingsContext';
 import { estimateProtocolMinutes } from '@/features/session/protocolEstimate';
+import { formatHoldDuration } from '@/features/session/progressSummary';
 import { PACE_OPTIONS } from '@/features/session/settings';
 import { useBreathingSession } from '@/hooks/useBreathingSession';
+import { useSessionCues } from '@/hooks/useSessionCues';
+import { useSessionKeepAwake } from '@/hooks/useSessionKeepAwake';
 import {
   PHASE_DESCRIPTIONS,
   PHASE_LABELS,
@@ -73,6 +76,7 @@ export default function SessionScreen() {
     sessionElapsedMs,
     breathsCompleted,
     roundsCompleted,
+    roundHoldDurationsMs,
     start,
     pause,
     resume,
@@ -80,6 +84,14 @@ export default function SessionScreen() {
     stop,
     reset,
   } = useBreathingSession(sessionConfig, recordCompletedSession);
+
+  useSessionKeepAwake(status === 'running');
+  useSessionCues({
+    phase: currentPhase,
+    status,
+    hapticsEnabled: settings.hapticsEnabled,
+    audioEnabled: settings.audioEnabled,
+  });
 
   const formatElapsed = (ms: number) => {
     const totalSeconds = Math.floor(ms / 1000);
@@ -380,6 +392,29 @@ export default function SessionScreen() {
                 </View>
               </View>
 
+              {roundHoldDurationsMs.length > 0 ? (
+                <View style={styles.holdsPanel}>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    Затримки на видиху
+                  </AppText>
+                  {roundHoldDurationsMs.map((durationMs, index) => (
+                    <View key={index}>
+                      {index > 0 ? (
+                        <Divider style={styles.holdDivider} />
+                      ) : null}
+                      <View style={styles.holdRow}>
+                        <AppText variant="callout">
+                          {`Раунд ${index + 1}`}
+                        </AppText>
+                        <AppText variant="headline" numeric>
+                          {formatHoldDuration(durationMs)}
+                        </AppText>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
               {saveStatus === 'saving' ? (
                 <View style={styles.savePill}>
                   <ActivityIndicator size="small" color={colors.accent} />
@@ -647,6 +682,26 @@ const styles = StyleSheet.create({
     height: 32,
     alignSelf: 'center',
     backgroundColor: colors.border,
+  },
+  holdsPanel: {
+    width: '100%',
+    maxWidth: 330,
+    marginTop: spacing.md,
+    paddingVertical: spacing.sm + spacing.xs,
+    paddingHorizontal: spacing.md,
+    gap: spacing.xs,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  holdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    minHeight: 36,
+  },
+  holdDivider: {
+    marginVertical: spacing.xs,
   },
   savePill: {
     flexDirection: 'row',

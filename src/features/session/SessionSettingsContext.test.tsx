@@ -73,6 +73,9 @@ describe('SessionSettingsProvider', () => {
         rounds: 5,
         breathsPerRound: 40,
         pace: 'standard',
+        hapticsEnabled: true,
+        audioEnabled: true,
+        remindersEnabled: false,
       });
     });
 
@@ -82,6 +85,9 @@ describe('SessionSettingsProvider', () => {
         rounds: 5,
         breathsPerRound: 40,
         pace: 'fast',
+        hapticsEnabled: true,
+        audioEnabled: true,
+        remindersEnabled: false,
       });
     });
   });

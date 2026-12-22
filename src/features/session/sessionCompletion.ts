@@ -16,7 +16,11 @@ export function createCompletedSessionRecord(
   if (
     state.roundsCompleted !== config.rounds ||
     state.roundDurationsMs.length !== config.rounds ||
-    state.roundDurationsMs.some((duration) => !Number.isFinite(duration) || duration <= 0)
+    state.roundDurationsMs.some((duration) => !Number.isFinite(duration) || duration <= 0) ||
+    state.roundHoldDurationsMs.length !== config.rounds ||
+    state.roundHoldDurationsMs.some(
+      (duration) => !Number.isFinite(duration) || duration < 0,
+    )
   ) {
     throw new Error('Completed session is missing its full round history.');
   }
@@ -30,6 +34,7 @@ export function createCompletedSessionRecord(
     rounds: state.roundDurationsMs.map((durationMs, index) => ({
       roundNumber: index + 1,
       durationMs: Math.round(durationMs),
+      holdDurationMs: Math.round(state.roundHoldDurationsMs[index]),
     })),
   };
 }

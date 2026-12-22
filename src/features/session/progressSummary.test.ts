@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   createProgressSummary,
   formatDuration,
+  formatHoldDuration,
   formatSessionDate,
   getCurrentPracticeStreak,
   getPracticeDateKey,
@@ -78,6 +79,23 @@ describe('progress summaries', () => {
       ).toBe(2);
     });
 
+    it('keeps streaks across month and year boundaries using local dates', () => {
+      const today = new Date(2027, 0, 2, 12);
+
+      expect(
+        getCurrentPracticeStreak(
+          new Set(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']),
+          today,
+        ),
+      ).toBe(4);
+      expect(
+        getCurrentPracticeStreak(
+          new Set(['2026-12-30', '2026-12-31', '2027-01-01']),
+          today,
+        ),
+      ).toBe(3);
+    });
+
     it('returns zero for no recent practice or a gap in the sequence', () => {
       const today = new Date(2026, 6, 10, 12);
 
@@ -132,5 +150,14 @@ describe('progress summaries', () => {
     expect(formatDuration(3_600_000)).toBe('1 год');
     expect(formatSessionDate(Number.NaN)).toBe('Час невідомий');
     expect(formatSessionDate(Number.MAX_VALUE)).toBe('Час невідомий');
+  });
+
+  it('formats retained breath holds including zero and long holds', () => {
+    expect(formatHoldDuration(0)).toBe('0 с');
+    expect(formatHoldDuration(12_400)).toBe('12 с');
+    expect(formatHoldDuration(65_000)).toBe('1 хв 5 с');
+    expect(formatHoldDuration(120_000)).toBe('2 хв');
+    expect(formatHoldDuration(Number.NaN)).toBe('—');
+    expect(formatHoldDuration(-1)).toBe('—');
   });
 });
