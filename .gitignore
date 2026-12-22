@@ -5,6 +5,7 @@ node_modules/
 
 # Expo
 .expo/
+.expo-shared/
 dist/
 web-build/
 expo-env.d.ts
@@ -22,16 +23,33 @@ expo-env.d.ts
 .metro-health-check*
 
 # debug
+*.log
 npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# OS files
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# local editor / tooling files
+.opencode/
+.idea/
+*.code-workspace
+*.swp
+*.swo
+*.eslintcache
+.cache/
+
+# test output
+coverage/
 
 # typescript
 *.tsbuildinfo
