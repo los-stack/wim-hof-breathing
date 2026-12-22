@@ -12,8 +12,8 @@ type UseSessionCuesInput = {
 };
 
 const CUE_SOURCES = {
-  inhale: require('../../assets/sounds/cue-inhale.wav'),
-  exhale: require('../../assets/sounds/cue-exhale.wav'),
+  inhale: require('../../assets/sounds/inhale.wav'),
+  exhale: require('../../assets/sounds/exhale.wav'),
   hold: require('../../assets/sounds/cue-hold.wav'),
   recovery: require('../../assets/sounds/cue-recovery.wav'),
   complete: require('../../assets/sounds/cue-complete.wav'),

@@ -3,11 +3,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Generates the soft, meditation-style phase cues used by useSessionCues.
- * All tones are warm singing-bowl/chime voices with slow attacks, low-passed
- * harmonics and gentle breath-like air layers — no sharp electronic beeps.
+ * Generates the synthetic singing-bowl phase cues used by the breathing player:
+ * - cue-hold.wav / cue-recovery.wav / cue-complete.wav.
  *
- * Run: node scripts/generate-sound-cues.mjs
+ * The breath cues (`inhale.wav`, `exhale.wav`) and the ambient heart-murmur
+ * loop (`mild-heart-murmur.mp3`) are supplied assets and are not generated
+ * here.
+ *
+ * Pure Node, no dependencies. Run: node scripts/generate-sound-cues.mjs
  */
 
 const SAMPLE_RATE = 22050;
@@ -18,22 +21,25 @@ const OUTPUT_DIR = join(
   'sounds',
 );
 
-function mulberry32(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function createBuffer(seconds) {
   return new Float32Array(Math.ceil(seconds * SAMPLE_RATE));
 }
 
-// Warm bowl partials: slightly detuned pair for slow beating, quiet upper
-// partials that decay faster than the fundamental.
+function normalize(buffer, targetPeak) {
+  let peak = 0;
+  for (const sample of buffer) {
+    peak = Math.max(peak, Math.abs(sample));
+  }
+  if (peak === 0) return buffer;
+  const scale = targetPeak / peak;
+  for (let i = 0; i < buffer.length; i++) {
+    buffer[i] *= scale;
+  }
+  return buffer;
+}
+
+// Warm singing-bowl partials: detuned fundamental pair for slow beating,
+// quiet upper partials that decay faster than the fundamental.
 const BOWL_PARTIALS = [
   { ratio: 1, gain: 1, decayScale: 1 },
   { ratio: 1.004, gain: 0.32, decayScale: 0.95 },
@@ -52,7 +58,10 @@ function addBowl(
     Math.round(duration * SAMPLE_RATE),
   );
   const attackSamples = Math.max(1, Math.round(attack * SAMPLE_RATE));
-  const fadeSamples = Math.max(1, Math.round(Math.min(0.18, duration * 0.35) * SAMPLE_RATE));
+  const fadeSamples = Math.max(
+    1,
+    Math.round(Math.min(0.18, duration * 0.35) * SAMPLE_RATE),
+  );
 
   for (let i = 0; i < maxLength; i++) {
     const t = i / SAMPLE_RATE;
@@ -72,49 +81,10 @@ function addBowl(
       if (partialFreq >= SAMPLE_RATE / 2) continue;
       const decayEnv = Math.exp(-t / (decay * partial.decayScale));
       sample +=
-        partial.gain *
-        decayEnv *
-        Math.sin(2 * Math.PI * partialFreq * t);
+        partial.gain * decayEnv * Math.sin(2 * Math.PI * partialFreq * t);
     }
 
     buffer[startIndex + i] += sample * amp * attackEnv * fadeEnv;
-  }
-}
-
-function addAirSwell(
-  buffer,
-  { start = 0, duration, amp = 0.07, peakPosition = 0.5, seed = 1 },
-) {
-  const startIndex = Math.round(start * SAMPLE_RATE);
-  const maxLength = Math.min(
-    buffer.length - startIndex,
-    Math.round(duration * SAMPLE_RATE),
-  );
-  const random = mulberry32(seed);
-
-  const lowPassAlpha = 1 - Math.exp((-2 * Math.PI * 1100) / SAMPLE_RATE);
-  const highPassAlpha =
-    Math.exp((-2 * Math.PI * 140) / SAMPLE_RATE);
-  let low1 = 0;
-  let low2 = 0;
-  let previousInput = 0;
-  let high = 0;
-
-  for (let i = 0; i < maxLength; i++) {
-    const white = random() * 2 - 1;
-    low1 += lowPassAlpha * (white - low1);
-    low2 += lowPassAlpha * (low1 - low2);
-    high = highPassAlpha * (high + low2 - previousInput);
-    previousInput = low2;
-
-    const u = i / Math.max(1, maxLength - 1);
-    const env =
-      u < peakPosition
-        ? 0.5 - 0.5 * Math.cos((Math.PI * u) / peakPosition)
-        : 0.5 +
-          0.5 * Math.cos((Math.PI * (u - peakPosition)) / (1 - peakPosition));
-
-    buffer[startIndex + i] += high * env * amp;
   }
 }
 
@@ -125,19 +95,6 @@ function applyLowPass(buffer, cutoffHz) {
     value += alpha * (buffer[i] - value);
     buffer[i] = value;
   }
-}
-
-function normalize(buffer, targetPeak) {
-  let peak = 0;
-  for (const sample of buffer) {
-    peak = Math.max(peak, Math.abs(sample));
-  }
-  if (peak === 0) return buffer;
-  const scale = targetPeak / peak;
-  for (let i = 0; i < buffer.length; i++) {
-    buffer[i] *= scale;
-  }
-  return buffer;
 }
 
 function writeWav(filename, buffer) {
@@ -180,36 +137,16 @@ function describe(filename, buffer) {
 }
 
 const cues = {
-  // Soft rising breath + warm A4 bowl.
-  'cue-inhale.wav': () => {
-    const buffer = createBuffer(0.8);
-    addBowl(buffer, { freq: 440, duration: 0.8, amp: 0.9, attack: 0.04, decay: 0.34 });
-    addAirSwell(buffer, {
-      duration: 0.78,
-      amp: 0.075,
-      peakPosition: 0.72,
-      seed: 11,
-    });
-    applyLowPass(buffer, 3200);
-    return normalize(buffer, 0.15);
-  },
-  // Soft falling breath + lower E4 bowl (descending fifth from inhale).
-  'cue-exhale.wav': () => {
-    const buffer = createBuffer(0.95);
-    addBowl(buffer, { freq: 329.63, duration: 0.95, amp: 0.85, attack: 0.05, decay: 0.42 });
-    addAirSwell(buffer, {
-      duration: 0.92,
-      amp: 0.085,
-      peakPosition: 0.2,
-      seed: 23,
-    });
-    applyLowPass(buffer, 3000);
-    return normalize(buffer, 0.14);
-  },
   // Deep grounding bowl for the open-ended exhale retention.
   'cue-hold.wav': () => {
     const buffer = createBuffer(3);
-    addBowl(buffer, { freq: 220, duration: 3, amp: 0.85, attack: 0.05, decay: 0.9 });
+    addBowl(buffer, {
+      freq: 220,
+      duration: 3,
+      amp: 0.85,
+      attack: 0.05,
+      decay: 0.9,
+    });
     addBowl(buffer, {
       start: 0.05,
       freq: 329.63,
@@ -245,7 +182,13 @@ const cues = {
   // Warm resolving A-major bowl chord to close the session.
   'cue-complete.wav': () => {
     const buffer = createBuffer(3.6);
-    addBowl(buffer, { freq: 220, duration: 3.6, amp: 0.55, attack: 0.055, decay: 1 });
+    addBowl(buffer, {
+      freq: 220,
+      duration: 3.6,
+      amp: 0.55,
+      attack: 0.055,
+      decay: 1,
+    });
     addBowl(buffer, {
       start: 0.05,
       freq: 329.63,

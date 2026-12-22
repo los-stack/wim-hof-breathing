@@ -93,6 +93,7 @@ export function ProtocolSettingsSheet({
     setPace,
     setHapticsEnabled,
     setAudioEnabled,
+    setAmbientEnabled,
     setRemindersEnabled,
   } = useSessionSettings();
   const pace = PACE_OPTIONS[settings.pace];
@@ -191,9 +192,16 @@ export function ProtocolSettingsSheet({
         <Divider />
         <CueRow
           label="Звук"
-          description="Короткий сигнал на зміну фаз"
+          description="Короткі підказки на зміну фаз"
           value={settings.audioEnabled}
           onValueChange={setAudioEnabled}
+        />
+        <Divider />
+        <CueRow
+          label="Фоновий супровід"
+          description="М’який фоновий шум серця під час практики"
+          value={settings.ambientEnabled}
+          onValueChange={setAmbientEnabled}
         />
         <Divider />
         <CueRow

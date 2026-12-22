@@ -17,7 +17,8 @@ jest.mock('./storage/asyncStorageRepository', () => ({
 }));
 
 function SettingsHarness() {
-  const { settings, loadStatus, setPace, setPreset } = useSessionSettings();
+  const { settings, loadStatus, setPace, setPreset, setAmbientEnabled } =
+    useSessionSettings();
 
   return (
     <>
@@ -32,6 +33,11 @@ function SettingsHarness() {
         accessibilityRole="button"
         testID="customize-pace"
         onPress={() => setPace('fast')}
+      />
+      <Pressable
+        accessibilityRole="switch"
+        testID="toggle-ambient"
+        onPress={() => setAmbientEnabled(false)}
       />
     </>
   );
@@ -75,6 +81,7 @@ describe('SessionSettingsProvider', () => {
         pace: 'standard',
         hapticsEnabled: true,
         audioEnabled: true,
+        ambientEnabled: true,
         remindersEnabled: false,
       });
     });
@@ -87,6 +94,33 @@ describe('SessionSettingsProvider', () => {
         pace: 'fast',
         hapticsEnabled: true,
         audioEnabled: true,
+        ambientEnabled: true,
+        remindersEnabled: false,
+      });
+    });
+
+    fireEvent.press(getByTestId('toggle-ambient'));
+    await waitFor(() => {
+      expect(jest.mocked(sessionRepository.saveSettings)).toHaveBeenLastCalledWith({
+        rounds: 5,
+        breathsPerRound: 40,
+        pace: 'fast',
+        hapticsEnabled: true,
+        audioEnabled: true,
+        ambientEnabled: false,
+        remindersEnabled: false,
+      });
+    });
+
+    fireEvent.press(getByTestId('select-five-rounds'));
+    await waitFor(() => {
+      expect(jest.mocked(sessionRepository.saveSettings)).toHaveBeenLastCalledWith({
+        rounds: 5,
+        breathsPerRound: 40,
+        pace: 'standard',
+        hapticsEnabled: true,
+        audioEnabled: true,
+        ambientEnabled: false,
         remindersEnabled: false,
       });
     });

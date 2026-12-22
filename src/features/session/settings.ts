@@ -13,12 +13,14 @@ export type SessionSettings = {
   pace: BreathingPace;
   hapticsEnabled: boolean;
   audioEnabled: boolean;
+  ambientEnabled: boolean;
   remindersEnabled: boolean;
 };
 
 export const DEFAULT_CUE_SETTINGS = {
   hapticsEnabled: true,
   audioEnabled: true,
+  ambientEnabled: true,
   remindersEnabled: false,
 } as const;
 
@@ -92,6 +94,7 @@ export function isValidSessionSettings(value: unknown): value is SessionSettings
     [
       'hapticsEnabled',
       'audioEnabled',
+      'ambientEnabled',
       'remindersEnabled',
     ] as const
   ).every(
@@ -120,6 +123,8 @@ export function normalizeSessionSettings(
     hapticsEnabled:
       settings.hapticsEnabled ?? DEFAULT_CUE_SETTINGS.hapticsEnabled,
     audioEnabled: settings.audioEnabled ?? DEFAULT_CUE_SETTINGS.audioEnabled,
+    ambientEnabled:
+      settings.ambientEnabled ?? DEFAULT_CUE_SETTINGS.ambientEnabled,
     remindersEnabled:
       settings.remindersEnabled ?? DEFAULT_CUE_SETTINGS.remindersEnabled,
   };

@@ -33,6 +33,7 @@ import { estimateProtocolMinutes } from '@/features/session/protocolEstimate';
 import { formatHoldDuration } from '@/features/session/progressSummary';
 import { PACE_OPTIONS } from '@/features/session/settings';
 import { useBreathingSession } from '@/hooks/useBreathingSession';
+import { useSessionAmbient } from '@/hooks/useSessionAmbient';
 import { useSessionCues } from '@/hooks/useSessionCues';
 import { useSessionKeepAwake } from '@/hooks/useSessionKeepAwake';
 import {
@@ -45,7 +46,8 @@ export default function SessionScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const { settings, loadStatus, loadError, retryLoad } = useSessionSettings();
+  const { settings, loadStatus, loadError, retryLoad, setAmbientEnabled } =
+    useSessionSettings();
   const {
     saveStatus,
     saveError,
@@ -91,6 +93,10 @@ export default function SessionScreen() {
     status,
     hapticsEnabled: settings.hapticsEnabled,
     audioEnabled: settings.audioEnabled,
+  });
+  useSessionAmbient({
+    status,
+    enabled: settings.ambientEnabled,
   });
 
   const formatElapsed = (ms: number) => {
@@ -281,6 +287,34 @@ export default function SessionScreen() {
                   ? 'Сесія на паузі. Продовж, коли будеш готовий.'
                   : PHASE_DESCRIPTIONS[currentPhase]}
               </AppText>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Фоновий супровід"
+                accessibilityState={{
+                  checked: settings.ambientEnabled,
+                  disabled: loadStatus !== 'ready',
+                }}
+                disabled={loadStatus !== 'ready'}
+                onPress={() => setAmbientEnabled(!settings.ambientEnabled)}
+                style={({ pressed }) => [
+                  styles.ambientToggle,
+                  pressed && styles.pressed,
+                  loadStatus !== 'ready' && styles.ambientToggleDisabled,
+                ]}
+              >
+                <Ionicons
+                  name={
+                    settings.ambientEnabled
+                      ? 'volume-high-outline'
+                      : 'volume-mute-outline'
+                  }
+                  size={20}
+                  color={
+                    settings.ambientEnabled ? colors.accent : colors.textMuted
+                  }
+                  accessible={false}
+                />
+              </Pressable>
             </PhaseTransition>
           ) : null}
 
@@ -595,6 +629,18 @@ const styles = StyleSheet.create({
   phaseDescriptionText: {
     flex: 1,
     color: colors.textSecondary,
+  },
+  ambientToggle: {
+    width: 48,
+    height: 48,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.background,
+  },
+  ambientToggleDisabled: {
+    opacity: 0.55,
   },
   idleSpecs: {
     flexDirection: 'row',

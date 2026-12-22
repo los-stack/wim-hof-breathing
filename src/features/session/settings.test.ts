@@ -9,6 +9,8 @@ import {
   getProtocolPreset,
   getProtocolPresetSelection,
   isValidSessionSettings,
+  normalizeSessionSettings,
+  type SessionSettings,
 } from './settings';
 
 describe('protocol settings', () => {
@@ -56,5 +58,24 @@ describe('protocol settings', () => {
     expect(
       getProtocolPresetSelection(getProtocolPreset('standard').settings),
     ).toBe('standard');
+  });
+
+  it('validates cue toggles and defaults ambient sound for legacy settings', () => {
+    expect(
+      isValidSessionSettings({
+        rounds: 3,
+        breathsPerRound: 30,
+        pace: 'standard',
+      }),
+    ).toBe(true);
+    expect(
+      isValidSessionSettings({ ...DEFAULT_SETTINGS, ambientEnabled: 'yes' }),
+    ).toBe(false);
+    expect(
+      normalizeSessionSettings({
+        ...DEFAULT_SETTINGS,
+        ambientEnabled: undefined,
+      } as unknown as SessionSettings).ambientEnabled,
+    ).toBe(true);
   });
 });

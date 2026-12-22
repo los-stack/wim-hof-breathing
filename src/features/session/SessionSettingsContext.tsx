@@ -34,6 +34,7 @@ type SessionSettingsContextValue = {
   setPreset: (presetId: ProtocolPresetId) => void;
   setHapticsEnabled: (enabled: boolean) => void;
   setAudioEnabled: (enabled: boolean) => void;
+  setAmbientEnabled: (enabled: boolean) => void;
   setRemindersEnabled: (enabled: boolean) => void;
 };
 
@@ -148,6 +149,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
         ...preset.settings,
         hapticsEnabled: current.hapticsEnabled,
         audioEnabled: current.audioEnabled,
+        ambientEnabled: current.ambientEnabled,
         remindersEnabled: current.remindersEnabled,
       }));
     },
@@ -164,6 +166,13 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
   const setAudioEnabled = useCallback(
     (enabled: boolean) => {
       updateSettings((current) => ({ ...current, audioEnabled: enabled }));
+    },
+    [updateSettings],
+  );
+
+  const setAmbientEnabled = useCallback(
+    (enabled: boolean) => {
+      updateSettings((current) => ({ ...current, ambientEnabled: enabled }));
     },
     [updateSettings],
   );
@@ -192,6 +201,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
       setPreset,
       setHapticsEnabled,
       setAudioEnabled,
+      setAmbientEnabled,
       setRemindersEnabled,
     }),
     [
@@ -206,6 +216,7 @@ export function SessionSettingsProvider({ children }: { children: ReactNode }) {
       setPreset,
       setHapticsEnabled,
       setAudioEnabled,
+      setAmbientEnabled,
       setRemindersEnabled,
     ],
   );
