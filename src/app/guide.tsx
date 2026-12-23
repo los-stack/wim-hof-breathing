@@ -53,7 +53,7 @@ const GUIDE_STEPS: GuideStep[] = [
   {
     title: 'Відновлення — 15 секунд',
     description:
-      'Зроби глибокий вдих і затримай повітря на 15 секунд. Далі одразу почнеться наступний раунд.',
+      'Зроби глибокий вдих, затримай повітря на 15 секунд і м’яко стисни м’язи тазового дна та преса. Далі одразу почнеться наступний раунд.',
     icon: 'leaf-outline',
     tone: 'exhale',
   },
@@ -180,6 +180,41 @@ export default function GuideScreen() {
           паузу.
         </AppText>
       </View>
+
+      <View style={styles.reportSection}>
+        <AppText variant="heading" accessibilityRole="header">
+          Доповідь про методику
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Що відбувається в організмі — читати доповідь"
+          onPress={() => router.push('/method')}
+          style={({ pressed }) => [
+            styles.reportCard,
+            pressed && styles.pressed,
+          ]}
+        >
+          <IconBadge
+            name="reader-outline"
+            tone="exhale"
+            size={44}
+            iconSize={22}
+          />
+          <View style={styles.reportContent}>
+            <AppText variant="headline">Що відбувається в організмі</AppText>
+            <AppText variant="callout" style={styles.reportDescription}>
+              Велика доповідь про етапи методики, дихання, затримку та
+              відновлення.
+            </AppText>
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={colors.textMuted}
+            accessible={false}
+          />
+        </Pressable>
+      </View>
     </Screen>
   );
 }
@@ -253,6 +288,27 @@ const styles = StyleSheet.create({
   note: {
     marginTop: spacing.sm,
     color: colors.textMuted,
+  },
+  reportSection: {
+    marginTop: spacing.lg,
+  },
+  reportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + spacing.xs,
+    minHeight: 76,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    ...shadows.soft,
+  },
+  reportContent: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  reportDescription: {
+    color: colors.textSecondary,
   },
   footer: {
     gap: spacing.sm,

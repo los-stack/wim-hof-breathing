@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import ProgressScreen from '../../app/(tabs)/progress';
+import type { CompletedSessionRecord } from '@/types/session';
 import { sessionRepository } from './storage/asyncStorageRepository';
 
 jest.mock('expo-router', () => ({
@@ -82,7 +83,7 @@ describe('ProgressScreen', () => {
       },
     ]);
 
-    const { getByLabelText, getByText } = await renderScreen();
+    const { getByLabelText, getByText, queryByText } = await renderScreen();
     const currentMonth = now.toLocaleDateString('uk-UA', {
       month: 'long',
       year: 'numeric',
@@ -101,6 +102,7 @@ describe('ProgressScreen', () => {
       expect(getByText(currentMonth)).toBeTruthy();
       expect(getByLabelText(/є практика/)).toBeTruthy();
     });
+    expect(queryByText('Затримки на видиху')).toBeNull();
 
     fireEvent.press(getByLabelText('Попередній місяць'));
     await waitFor(() => {
@@ -110,6 +112,56 @@ describe('ProgressScreen', () => {
     await waitFor(() => {
       expect(getByText(currentMonth)).toBeTruthy();
     });
+  });
+
+  it('shows retention stats and per-round trend when holds are stored', async () => {
+    const completedAt = Date.now();
+    const createSession = (
+      id: string,
+      holds: number[],
+    ): CompletedSessionRecord => ({
+      id,
+      startedAt: completedAt - 180_000,
+      completedAt,
+      durationMs: 180_000,
+      config: {
+        rounds: holds.length,
+        breathsPerRound: 30,
+        pace: 'standard',
+        inhaleMs: 2_000,
+        exhaleMs: 2_000,
+        recoveryMs: 15_000,
+      },
+      rounds: holds.map((holdDurationMs, index) => ({
+        roundNumber: index + 1,
+        durationMs: 30_000,
+        holdDurationMs,
+      })),
+    });
+    jest.mocked(sessionRepository.loadCompletedSessions).mockResolvedValue([
+      createSession('first', [20_000, 40_000, 80_000]),
+      createSession('second', [30_000, 50_000, 70_000]),
+    ]);
+
+    const { getByLabelText, getByText } = await renderScreen();
+
+    await waitFor(() => {
+      expect(getByText('Затримки на видиху')).toBeTruthy();
+    });
+    expect(getByText('Замірів: 6')).toBeTruthy();
+    expect(getByText('Рекорд')).toBeTruthy();
+    expect(getByText('1 хв 20 с')).toBeTruthy();
+    expect(getByText('Середня')).toBeTruthy();
+    expect(getByText('48 с')).toBeTruthy();
+    expect(
+      getByLabelText('Раунд 1: середня затримка 25 с, замірів: 2'),
+    ).toBeTruthy();
+    expect(
+      getByLabelText('Раунд 2: середня затримка 45 с, замірів: 2'),
+    ).toBeTruthy();
+    expect(
+      getByLabelText('Раунд 3: середня затримка 1 хв 15 с, замірів: 2'),
+    ).toBeTruthy();
   });
 
   it('shows storage failures instead of presenting zero totals', async () => {

@@ -338,14 +338,22 @@ export default function PracticeScreen() {
           })}
         </View>
 
-        <Button
-          label="Як проходить практика"
-          icon="book-outline"
-          variant="ghost"
-          size="compact"
-          onPress={() => router.push('/guide')}
-          style={styles.guideButton}
-        />
+        <View style={styles.learningLinks}>
+          <Button
+            label="Як проходить практика"
+            icon="book-outline"
+            variant="ghost"
+            size="compact"
+            onPress={() => router.push('/guide')}
+          />
+          <Button
+            label="Доповідь про методику"
+            icon="reader-outline"
+            variant="ghost"
+            size="compact"
+            onPress={() => router.push('/method')}
+          />
+        </View>
       </View>
 
       {historySaveError ? (
@@ -554,9 +562,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     ...shadows.ember,
   },
-  guideButton: {
+  learningLinks: {
+    alignItems: 'flex-start',
+    gap: spacing.xs,
     marginTop: spacing.sm,
-    alignSelf: 'flex-start',
   },
   tileTopRow: {
     flexDirection: 'row',

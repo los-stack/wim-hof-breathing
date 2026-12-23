@@ -44,6 +44,9 @@ describe('GuideScreen', () => {
     expect(
       screen.getByText(/Таймер рахує час у гору без обмеження/),
     ).toBeTruthy();
+    expect(
+      screen.getByText(/м’яко стисни м’язи тазового дна та преса/),
+    ).toBeTruthy();
     expect(screen.getByText(/не враховує затримки на видиху/)).toBeTruthy();
   });
 
@@ -58,5 +61,15 @@ describe('GuideScreen', () => {
 
     await fireEvent.press(screen.getByLabelText('Назад'));
     expect(mockBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('links to the long-form method report', async () => {
+    const screen = await renderGuide();
+
+    expect(screen.getByText('Що відбувається в організмі')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByLabelText('Що відбувається в організмі — читати доповідь'),
+    );
+    expect(mockPush).toHaveBeenCalledWith('/method');
   });
 });

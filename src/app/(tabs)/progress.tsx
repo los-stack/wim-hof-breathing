@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { CalendarGrid } from '../../components/progress/CalendarGrid';
 import { MetricStrip } from '../../components/progress/MetricStrip';
+import { RetentionTrendCard } from '../../components/progress/RetentionTrendCard';
 import { SessionHistoryList } from '../../components/progress/SessionHistoryList';
 import {
   AppText,
@@ -18,6 +19,7 @@ import {
   getCurrentPracticeStreak,
   getPracticeDateKeys,
 } from '../../features/session/progressSummary';
+import { createRetentionStats } from '../../features/session/retentionStats';
 import { sessionRepository } from '../../features/session/storage/asyncStorageRepository';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -64,6 +66,10 @@ export default function ProgressScreen() {
   useFocusEffect(loadSessions);
 
   const summary = useMemo(() => createProgressSummary(sessions), [sessions]);
+  const retentionStats = useMemo(
+    () => createRetentionStats(sessions),
+    [sessions],
+  );
   const practiceDates = useMemo(() => getPracticeDateKeys(sessions), [sessions]);
   const today = new Date();
   const streak = getCurrentPracticeStreak(practiceDates, today);
@@ -137,6 +143,8 @@ export default function ProgressScreen() {
             sessionCount={summary.sessionCount}
             longestSessionMs={summary.longestSessionMs}
           />
+
+          <RetentionTrendCard stats={retentionStats} />
 
           <CalendarGrid
             visibleMonth={visibleMonth}
