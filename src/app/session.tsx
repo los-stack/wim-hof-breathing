@@ -16,6 +16,7 @@ import {
   BreathingRing,
   PhaseIndicator,
   PhaseTransition,
+  PostSessionCheckIn,
   RoundCounter,
   SessionControls,
 } from '@/components/player';
@@ -53,6 +54,11 @@ export default function SessionScreen() {
     saveError,
     recordCompletedSession,
     retrySave,
+    latestSessionId,
+    checkInStatus,
+    checkInError,
+    saveSessionCheckIn,
+    retryCheckIn,
   } = useSessionHistory();
   const [ringSize, setRingSize] = useState(280);
 
@@ -227,6 +233,9 @@ export default function SessionScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
@@ -496,6 +505,18 @@ export default function SessionScreen() {
                     style={styles.noticeButton}
                   />
                 </View>
+              ) : null}
+
+              {latestSessionId ? (
+                <PostSessionCheckIn
+                  status={checkInStatus}
+                  error={checkInError}
+                  historyStatus={saveStatus}
+                  onSave={(checkIn) =>
+                    saveSessionCheckIn(latestSessionId, checkIn)
+                  }
+                  onRetry={retryCheckIn}
+                />
               ) : null}
             </View>
           ) : null}

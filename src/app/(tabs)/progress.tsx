@@ -6,6 +6,7 @@ import { CalendarGrid } from '../../components/progress/CalendarGrid';
 import { MetricStrip } from '../../components/progress/MetricStrip';
 import { RetentionTrendCard } from '../../components/progress/RetentionTrendCard';
 import { SessionHistoryList } from '../../components/progress/SessionHistoryList';
+import { WellbeingCard } from '../../components/progress/WellbeingCard';
 import {
   AppText,
   Backdrop,
@@ -20,6 +21,7 @@ import {
   getPracticeDateKeys,
 } from '../../features/session/progressSummary';
 import { createRetentionStats } from '../../features/session/retentionStats';
+import { createWellbeingStats } from '../../features/session/wellbeingStats';
 import { sessionRepository } from '../../features/session/storage/asyncStorageRepository';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
@@ -68,6 +70,10 @@ export default function ProgressScreen() {
   const summary = useMemo(() => createProgressSummary(sessions), [sessions]);
   const retentionStats = useMemo(
     () => createRetentionStats(sessions),
+    [sessions],
+  );
+  const wellbeingStats = useMemo(
+    () => createWellbeingStats(sessions),
     [sessions],
   );
   const practiceDates = useMemo(() => getPracticeDateKeys(sessions), [sessions]);
@@ -145,6 +151,11 @@ export default function ProgressScreen() {
           />
 
           <RetentionTrendCard stats={retentionStats} />
+
+          <WellbeingCard
+            stats={wellbeingStats}
+            hasSessions={sessions.length > 0}
+          />
 
           <CalendarGrid
             visibleMonth={visibleMonth}

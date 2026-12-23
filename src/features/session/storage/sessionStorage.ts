@@ -7,7 +7,15 @@ import {
   normalizeSessionSettings,
   type SessionSettings,
 } from '../settings';
-import type { CompletedSessionRecord, SessionConfig } from '@/types/session';
+import {
+  isValidSessionCheckIn,
+  normalizeSessionCheckIn,
+} from '../checkIn';
+import type {
+  CompletedSessionRecord,
+  SessionCheckIn,
+  SessionConfig,
+} from '@/types/session';
 
 const STORAGE_VERSION = 1;
 const SETTINGS_KEY = 'wim-hof.session-settings';
@@ -23,6 +31,10 @@ export interface SessionRepository {
   saveSettings(settings: SessionSettings): Promise<void>;
   loadCompletedSessions(): Promise<CompletedSessionRecord[]>;
   saveCompletedSession(session: CompletedSessionRecord): Promise<void>;
+  saveSessionCheckIn(
+    sessionId: string,
+    checkIn: SessionCheckIn,
+  ): Promise<CompletedSessionRecord>;
 }
 
 export class SessionStorageError extends Error {
@@ -92,7 +104,7 @@ export function isCompletedSessionRecord(
       (round.holdDurationMs === undefined ||
         (Number.isFinite(round.holdDurationMs) &&
           (round.holdDurationMs as number) >= 0)),
-  );
+  ) && (value.checkIn === undefined || isValidSessionCheckIn(value.checkIn));
 }
 
 function parseEnvelope<T>(
@@ -152,6 +164,75 @@ export class LocalSessionStorage implements SessionRepository {
   }
 
   async loadCompletedSessions(): Promise<CompletedSessionRecord[]> {
+    await this.writeQueue;
+    return this.readCompletedSessions();
+  }
+
+  saveCompletedSession(session: CompletedSessionRecord): Promise<void> {
+    if (!isCompletedSessionRecord(session)) {
+      return Promise.reject(
+        new SessionStorageError('Завершена сесія не пройшла перевірку перед збереженням.'),
+      );
+    }
+
+    return this.enqueueWrite(async () => {
+      const sessions = await this.readCompletedSessions();
+      if (sessions.some((saved) => saved.id === session.id)) return;
+      await this.storage.setItem(
+        SESSIONS_KEY,
+        serializeEnvelope([...sessions, session]),
+      );
+    });
+  }
+
+  saveSessionCheckIn(
+    sessionId: string,
+    checkIn: SessionCheckIn,
+  ): Promise<CompletedSessionRecord> {
+    if (typeof sessionId !== 'string' || sessionId.length === 0) {
+      return Promise.reject(
+        new SessionStorageError('Сесію для оцінки самопочуття не знайдено.'),
+      );
+    }
+    if (!isValidSessionCheckIn(checkIn)) {
+      return Promise.reject(
+        new SessionStorageError(
+          'Оцінка самопочуття не пройшла перевірку перед збереженням.',
+        ),
+      );
+    }
+
+    const normalized = normalizeSessionCheckIn(checkIn);
+    return this.enqueueWrite(async () => {
+      const sessions = await this.readCompletedSessions();
+      const index = sessions.findIndex((session) => session.id === sessionId);
+      if (index === -1) {
+        throw new SessionStorageError(
+          'Сесію для оцінки самопочуття не знайдено.',
+        );
+      }
+
+      const updatedSession: CompletedSessionRecord = {
+        ...sessions[index],
+        checkIn: normalized,
+      };
+      if (!isCompletedSessionRecord(updatedSession)) {
+        throw new SessionStorageError(
+          'Оцінка самопочуття не пройшла перевірку перед збереженням.',
+        );
+      }
+
+      const nextSessions = [...sessions];
+      nextSessions[index] = updatedSession;
+      await this.storage.setItem(
+        SESSIONS_KEY,
+        serializeEnvelope(nextSessions),
+      );
+      return updatedSession;
+    });
+  }
+
+  private async readCompletedSessions(): Promise<CompletedSessionRecord[]> {
     const raw = await this.storage.getItem(SESSIONS_KEY);
     if (raw === null) return [];
     const sessions = parseEnvelope(
@@ -167,24 +248,7 @@ export class LocalSessionStorage implements SessionRepository {
     return sessions;
   }
 
-  saveCompletedSession(session: CompletedSessionRecord): Promise<void> {
-    if (!isCompletedSessionRecord(session)) {
-      return Promise.reject(
-        new SessionStorageError('Завершена сесія не пройшла перевірку перед збереженням.'),
-      );
-    }
-
-    return this.enqueueWrite(async () => {
-      const sessions = await this.loadCompletedSessions();
-      if (sessions.some((saved) => saved.id === session.id)) return;
-      await this.storage.setItem(
-        SESSIONS_KEY,
-        serializeEnvelope([...sessions, session]),
-      );
-    });
-  }
-
-  private enqueueWrite(operation: () => Promise<void>): Promise<void> {
+  private enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.writeQueue.then(operation);
     this.writeQueue = result.then(
       () => undefined,

@@ -9,6 +9,17 @@ export type SessionConfig = {
   recoveryMs: number;
 };
 
+export type SessionCheckIn = {
+  /** Perceived calm after practice: 1 (tense) to 5 (very calm). */
+  calm: number;
+  /** Perceived energy after practice: 1 (drained) to 5 (energized). */
+  energy: number;
+  /** Trimmed optional free-form note, omitted when blank. */
+  note?: string;
+  /** When the user recorded the check-in. */
+  recordedAt: number;
+};
+
 export type CompletedSessionRecord = {
   id: string;
   startedAt: number;
@@ -18,9 +29,11 @@ export type CompletedSessionRecord = {
   rounds: {
     roundNumber: number;
     durationMs: number;
-    /** Retained exhale hold for the round. Absent on records saved before v2. */
+    /** Retained exhale hold for the round. Absent on legacy records. */
     holdDurationMs?: number;
   }[];
+  /** Optional post-session check-in. Absent on legacy records or skipped check-ins. */
+  checkIn?: SessionCheckIn;
 };
 
 export type SessionState = {

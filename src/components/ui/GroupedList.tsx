@@ -35,7 +35,7 @@ export function GroupedList({ children, style }: GroupedListProps) {
 
 type GroupedRowProps = {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
@@ -62,9 +62,13 @@ export function GroupedRow({
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="caption" style={styles.subtitle}>
-            {subtitle}
-          </AppText>
+          typeof subtitle === 'string' ? (
+            <AppText variant="caption" style={styles.subtitle}>
+              {subtitle}
+            </AppText>
+          ) : (
+            <View style={styles.subtitle}>{subtitle}</View>
+          )
         ) : null}
       </View>
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}

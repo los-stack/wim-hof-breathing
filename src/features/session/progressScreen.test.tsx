@@ -162,6 +162,70 @@ describe('ProgressScreen', () => {
     expect(
       getByLabelText('Раунд 3: середня затримка 1 хв 15 с, замірів: 2'),
     ).toBeTruthy();
+    expect(getByText('Ще немає оцінок')).toBeTruthy();
+    expect(getByText('Оцінок: 0')).toBeTruthy();
+  });
+
+  it('shows wellbeing averages, recent ratings, and notes from stored check-ins', async () => {
+    const completedAt = Date.now();
+    const createCheckedSession = (
+      id: string,
+      minutesAgo: number,
+      checkIn: NonNullable<CompletedSessionRecord['checkIn']>,
+    ): CompletedSessionRecord => {
+      const sessionCompletedAt = completedAt - minutesAgo * 60_000;
+      return {
+        id,
+        startedAt: sessionCompletedAt - 60_000,
+        completedAt: sessionCompletedAt,
+        durationMs: 60_000,
+        config: {
+          rounds: 3,
+          breathsPerRound: 30,
+          pace: 'standard',
+          inhaleMs: 2_000,
+          exhaleMs: 2_000,
+          recoveryMs: 15_000,
+        },
+        rounds: [1, 2, 3].map((roundNumber) => ({
+          roundNumber,
+          durationMs: 20_000,
+          holdDurationMs: 10_000,
+        })),
+        checkIn,
+      };
+    };
+
+    jest.mocked(sessionRepository.loadCompletedSessions).mockResolvedValue([
+      createCheckedSession('older', 2880, {
+        calm: 2,
+        energy: 5,
+        recordedAt: completedAt - 2880 * 60_000 + 30_000,
+      }),
+      createCheckedSession('newer', 1440, {
+        calm: 4,
+        energy: 3,
+        note: 'Тепло в долонях',
+        recordedAt: completedAt - 1440 * 60_000 + 30_000,
+      }),
+    ]);
+
+    const { getByLabelText, getByText, queryByText } = await renderScreen();
+
+    await waitFor(() => {
+      expect(getByText('Самопочуття')).toBeTruthy();
+    });
+    expect(getByText('Оцінок: 2')).toBeTruthy();
+    expect(getByLabelText('Середній спокій: 3,0 з 5')).toBeTruthy();
+    expect(getByLabelText('Середня енергія: 4,0 з 5')).toBeTruthy();
+    expect(
+      getByLabelText(/^\d{2}\.\d{2}: спокій 2 з 5, енергія 5 з 5/),
+    ).toBeTruthy();
+    expect(
+      getByLabelText(/^\d{2}\.\d{2}: спокій 4 з 5, енергія 3 з 5/),
+    ).toBeTruthy();
+    expect(getByText('«Тепло в долонях»')).toBeTruthy();
+    expect(queryByText('Ще немає оцінок')).toBeNull();
   });
 
   it('shows storage failures instead of presenting zero totals', async () => {
